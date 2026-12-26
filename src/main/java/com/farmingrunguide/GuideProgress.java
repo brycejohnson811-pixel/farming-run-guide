@@ -18,12 +18,15 @@ final class GuideProgress
         final int stop, ordinal, count;
         final Crop crop;
         final Compost compost;
-        final boolean water;
+        final boolean water, travelOnly;
         final String travel, directions;
         final TravelCatalog.Leg leg;
 
         Task(RunPlanner.Step step, int stop, Kind kind, int ordinal, int count, Crop crop, Compost compost, boolean water)
+        {this(step,stop,kind,ordinal,count,crop,compost,water,false);}
+        Task(RunPlanner.Step step, int stop, Kind kind, int ordinal, int count, Crop crop, Compost compost, boolean water, boolean travelOnly)
         {
+            this.travelOnly=travelOnly;
             this.site=step.patch.site; this.stop=stop; this.kind=kind;
             this.ordinal=ordinal;this.count=count;this.crop=crop;this.compost=compost;this.water=water;
             leg=step.leg;travel=leg.title;directions=leg.directions;
@@ -39,10 +42,11 @@ final class GuideProgress
             }
         }
 
-        boolean selfManaged(){return kind==Kind.HERB&&crop==null;}
+        boolean selfManaged(){return kind==Kind.HERB&&travelOnly;}
 
         String planting()
         {
+            if(kind==Kind.HERB&&crop==null)return travelOnly?"":"Plant your herb seed";
             return crop==null?"": "Plant "+(kind==Kind.ALLOTMENT?"3 × ":"")+crop.seed;
         }
 
@@ -86,7 +90,7 @@ final class GuideProgress
         {
             RunPlanner.Step step=stops.get(i);
             if(step.patch.herbs>0)
-                list.add(new Task(step,i,Kind.HERB,0,1,step.herbCrop,options.runType.travelOnly?Compost.NONE:options.compost,false));
+                list.add(new Task(step,i,Kind.HERB,0,1,step.herbCrop,options.runType.travelOnly?Compost.NONE:options.compost,false,options.runType.travelOnly));
             for(int a=0;a<step.patch.allotments;a++)
                 list.add(new Task(step,i,Kind.ALLOTMENT,a,step.patch.allotments,options.allotment,options.compost,options.waterAllotments));
             if(step.patch.count()==0)

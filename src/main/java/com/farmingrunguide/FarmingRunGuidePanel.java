@@ -109,7 +109,7 @@ final class FarmingRunGuidePanel extends PluginPanel
         settings.add(heading("Plan your run"));
         settings.add(label("Patch types")); settings.add(combo(runType));
         cropSettings.add(label("Herb crop")); cropSettings.add(combo(herb));
-        cropSettings.add(wrapped("Auto uses your highest-level eligible seeds first, mixing types if needed. Open your bank and seed vault to scan stock.",MUTED));
+        cropSettings.add(wrapped("Auto uses your highest-level eligible seeds first, mixing types if needed. Opening your bank and seed vault is optional; it counts seeds stored there.",MUTED));
         cropSettings.add(label("Allotment crop")); cropSettings.add(combo(allotment));
         cropSettings.add(label("Compost")); cropSettings.add(combo(compost));
         cropSettings.add(toolsStored);cropSettings.add(compostStored);cropSettings.add(water);
@@ -317,14 +317,16 @@ final class FarmingRunGuidePanel extends PluginPanel
         Snapshot planningStock=frozen?packingSnapshot:snapshot;
         int herbUnlocked=plan.candidates.stream().mapToInt(c->c.herbs).sum();
         boolean autoSelect=options.autoHerb&&!options.runType.travelOnly;
-        int herbStock=autoSelect?SeedStock.bestHerbs(planningStock,herbUnlocked).size():herbUnlocked;
+        boolean unseenHerbs=autoSelect&&SeedStock.mayHaveUnseenHerbs(planningStock);
+        int herbStock=autoSelect&&!unseenHerbs?SeedStock.bestHerbs(planningStock,herbUnlocked).size():herbUnlocked;
         if(autoSelect&&options.runType.herbs)
         {
             JPanel chosen=card();chosen.add(heading("Auto herb selection"));
             Map<Crop,Integer> allocated=new EnumMap<>(Crop.class);
             for(RunPlanner.Step step:plan.steps)
                 if(step.herbCrop!=null)allocated.merge(step.herbCrop,step.patch.herbs,Integer::sum);
-            if(allocated.isEmpty())chosen.add(wrapped("No eligible owned seed allocated.",GOLD));
+            int own=plan.steps.stream().filter(step->step.herbCrop==null).mapToInt(step->step.patch.herbs).sum();
+            if(allocated.isEmpty()&&own==0)chosen.add(wrapped("No eligible owned seed allocated.",GOLD));
             else
             {
                 java.util.List<Crop> crops=new java.util.ArrayList<>(allocated.keySet());
@@ -332,16 +334,18 @@ final class FarmingRunGuidePanel extends PluginPanel
                 for(Crop crop:crops)
                     chosen.add(wrapped(crop.label+" · "+allocated.get(crop)+" patch(es)",GREEN));
             }
+            if(own>0)
+                chosen.add(wrapped("Your own herb seeds · "+own+" patch(es)\nBring one seed for each. You can start without opening your bank or vault.",GREEN));
             if(herbStock<herbUnlocked)
                 chosen.add(wrapped("Observed eligible seed stock covers "+herbStock+" of "+herbUnlocked+" unlocked herb patches.",GOLD));
             if(!planningStock.bankSeen||!planningStock.vaultSeen)
-                chosen.add(wrapped("Scan "+(!planningStock.bankSeen&&!planningStock.vaultSeen?"your bank and Farming Guild seed vault":!planningStock.bankSeen?"your bank":"the Farming Guild seed vault")+" to include any additional seeds.",MUTED));
+                chosen.add(wrapped("Optional: open "+(!planningStock.bankSeen&&!planningStock.vaultSeen?"your bank and Farming Guild seed vault":!planningStock.bankSeen?"your bank":"the Farming Guild seed vault")+" to count seeds stored there.",MUTED));
             list.add(chosen);list.add(Box.createVerticalStrut(8));
         }
         if(plan.steps.isEmpty())
             list.add(wrapped(autoSelect&&options.runType==RunType.HERBS&&herbStock==0&&herbUnlocked>0?
-                "No eligible herb seeds detected. Open your bank / seed vault or choose a specific herb manually.":
-                unlocked>0?"No supported transport detected. Open your bank, enable your available methods in Teleports, or choose a starting patch.":"No patches available for your current selections.",GOLD));
+                "No eligible herb seeds found in your inventory, bank or seed vault. Get some or choose a specific herb manually.":
+                unlocked>0?"No supported transport detected. Carry a teleport item, open your bank, enable your available methods in Teleports, or choose a starting patch.":"No patches available for your current selections.",GOLD));
         else
         {
             if(!frozen)list.add(wrapped("Travel estimate only. Harvesting and planting time varies. Start run to lock the plan.",MUTED));
@@ -352,6 +356,12 @@ final class FarmingRunGuidePanel extends PluginPanel
             Snapshot stock=frozen?packingSnapshot:snapshot;
             if(stock.pouch.kind!=RunePouchContents.Kind.NONE)
                 packing.add(wrapped(stock.pouch.kind.label+" ("+stock.pouch.kind.slots+" slots) detected",GREEN));
+            int ownHerbs=options.runType.travelOnly?0:plan.steps.stream().filter(step->step.herbCrop==null).mapToInt(step->step.patch.herbs).sum();
+            if(ownHerbs>0)
+            {
+                packing.add(wrapped("Herb seeds · ×"+ownHerbs,Color.WHITE));packing.add(wrapped("Bring your own",GOLD));
+                packing.add(Box.createVerticalStrut(3));
+            }
             RuneCover cover=RuneCover.of(plan.packing,stock);
             for(Map.Entry<Need,Integer> entry:plan.packing.entrySet())
             {
@@ -411,7 +421,7 @@ final class FarmingRunGuidePanel extends PluginPanel
                 card.add(wrapped(step.patch.herbs+" herb · "+step.patch.allotments+" allotment",MUTED));
                 card.add(wrapped(step.leg.title+" (~"+step.leg.seconds+"s)",GREEN));
                 card.add(wrapped(step.leg.directions,Color.WHITE));
-                String tasks=(step.patch.herbs>0?(options.runType.travelOnly?"Herb patch — use your own supplies.":"Herb: harvest/clear, plant "+step.herbCrop.label+", compost."):"")
+                String tasks=(step.patch.herbs>0?(options.runType.travelOnly?"Herb patch — use your own supplies.":"Herb: harvest/clear, plant "+(step.herbCrop==null?"your herb seed":step.herbCrop.label)+", compost."):"")
                     +(step.patch.allotments>0?(step.patch.herbs>0?"\n":"")+"Allotments: plant "+options.allotment.label+" (3 seeds per patch), compost.":"");
                 card.add(wrapped(tasks.isEmpty()?"Travel connection only — no crop allocated at this stop.":tasks,MUTED));
                 list.add(card);list.add(Box.createVerticalStrut(4));i++;

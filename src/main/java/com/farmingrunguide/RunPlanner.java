@@ -73,7 +73,7 @@ final class RunPlanner
         int herbPatches=eligible.stream().mapToInt(c->c.herbs).sum();
         boolean autoSelect=o.autoHerb&&!o.runType.travelOnly;
         List<Crop> herbSeeds=autoSelect?SeedStock.bestHerbs(s,herbPatches):List.of();
-        int herbLimit=autoSelect?herbSeeds.size():herbPatches;
+        int herbLimit=autoSelect&&!SeedStock.mayHaveUnseenHerbs(s)?herbSeeds.size():herbPatches;
         if(herbLimit==0)eligible.removeIf(c->c.allotments==0);
         List<Step> raw=solve(eligible,options,s,o.startAt,neckLimit,herbLimit);
         // Reserve seeds for herb-only stops first, then assign remaining seeds to mixed stops.
@@ -92,7 +92,13 @@ final class RunPlanner
         for(int i=0;i<raw.size();i++)
         {
             Step step=raw.get(i);
-            Crop herb=plant[i]&&!o.runType.travelOnly?(autoSelect?herbSeeds.get(seedIndex++):o.herb):null;
+            // A planted patch with no crop means the player brings a herb seed we have not seen.
+            Crop herb=null;
+            if(plant[i]&&!o.runType.travelOnly)
+            {
+                if(!autoSelect)herb=o.herb;
+                else if(seedIndex<herbSeeds.size())herb=herbSeeds.get(seedIndex++);
+            }
             steps.add(new Step(new Candidate(step.patch,plant[i]?step.patch.herbs:0),step.leg,herb));
         }
         Map<Need,Integer> packing=pack(steps,o);
@@ -202,7 +208,7 @@ final class RunPlanner
             for(Step step:route)
             {
                 if(step.patch.herbs==0)continue;
-                Crop crop=step.herbCrop==null?o.herb:step.herbCrop;
+                Crop crop=step.herbCrop==null&&!o.autoHerb?o.herb:step.herbCrop;
                 if(crop!=null)list.merge(item(crop.seed),step.patch.herbs,Integer::sum);
             }
             if(allotments>0)

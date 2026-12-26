@@ -164,6 +164,24 @@ public class PanelSmokeTest
         });
     }
 
+    @Test public void startsAndFinishesARunWithNothingScanned() throws Exception
+    {
+        SwingUtilities.invokeAndWait(()->{
+            FarmingRunGuidePanel p=new FarmingRunGuidePanel(null,()->{});
+            p.acceptSnapshot(new Snapshot(70,70,50,50,Book.STANDARD,EnumSet.allOf(Quest.class),true,
+                false,false,false,false,true,Map.of("seed box",1,"ectophial",1,"skills necklace(4)",1),Map.of()),null);
+            findRunTypeBox(p).setSelectedItem(RunType.HERBS);
+            assertTrue(labelContains(p,"Your own herb seeds"));assertTrue(labelContains(p,"Bring your own"));
+            assertFalse(labelContains(p,"No eligible"));
+            JButton start=findButton(p,"Start run");assertTrue(start.isEnabled());start.doClick();
+            GuideProgress.Task task=p.guideView().task;
+            assertFalse(task.selfManaged());assertEquals("Plant your herb seed",task.planting());
+            assertEquals("Apply ultracompost",task.care());
+            for(int i=0;i<100&&findButton(p,"Done / next").isEnabled();i++)findButton(p,"Done / next").doClick();
+            assertTrue(labelContains(p,"Run complete"));
+        });
+    }
+
     @Test public void recommendsShortestPathUntilItIsDetected() throws Exception
     {
         SwingUtilities.invokeAndWait(()->{

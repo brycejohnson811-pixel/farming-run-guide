@@ -38,6 +38,17 @@ final class SeedStock
         return new Withdrawal(bank,vault,deficit-bank-vault);
     }
 
+    private static final Need SEED_BOX=Need.regex("seedbox","Seed box",Unit.REUSABLE,"(open )?seed box");
+
+    /**
+     * Seeds may exist that we cannot see: the bank or vault has not been opened and no seed was seen elsewhere,
+     * or a seed box is carried. Patches are then still routed, with the choice of herb seed left to the player.
+     */
+    static boolean mayHaveUnseenHerbs(Snapshot s)
+    {
+        return s.packedCount(SEED_BOX)>0||(!s.bankSeen||!s.vaultSeen)&&bestHerbs(s,1).isEmpty();
+    }
+
     /** Descending required Farming level, one actual eligible seed per herb patch. */
     static List<Crop> bestHerbs(Snapshot s,int maxPatches)
     {

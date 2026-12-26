@@ -54,8 +54,40 @@ public class AutoHerbTest
     {
         Snapshot s=stock(99,Map.of("torstol",500),Map.of("grimy torstol",200),Map.of("torstol seed",10),false);
         assertTrue(SeedStock.bestHerbs(s,10).isEmpty());
-        assertTrue(RunPlanner.plan(s,options(RunType.HERBS)).steps.isEmpty());
+        RunPlanner.Plan plan=RunPlanner.plan(s,options(RunType.HERBS));
+        assertTrue(plan.steps.stream().allMatch(step->step.herbCrop==null));
+        assertTrue(plan.packing.keySet().stream().noneMatch(SeedStock::isCropSeed));
         assertEquals(0,SeedStock.vaultCount(s,item("Torstol seed")));
+    }
+
+    @Test public void unscannedStorageStillRoutesEveryHerbPatch()
+    {
+        Snapshot s=stock(99,Map.of(),Map.of(),Map.of(),false);
+        assertEquals(10,RunPlanner.plan(s,options(RunType.HERBS)).herbs);
+        RunPlanner.Plan both=RunPlanner.plan(s,options(RunType.BOTH));
+        assertEquals(10,both.herbs);assertEquals(17,both.allotments);
+        assertEquals(Integer.valueOf(27),both.packing.get(item("Ultracompost")));
+    }
+
+    @Test public void fullyScannedEmptyStockStillPlansNoHerbs()
+    {
+        assertTrue(RunPlanner.plan(stock(99,Map.of(),Map.of(),Map.of(),true),options(RunType.HERBS)).steps.isEmpty());
+    }
+
+    @Test public void carriedSeedsLimitTheRunWithoutAnyScan()
+    {
+        RunPlanner.Plan plan=RunPlanner.plan(stock(99,Map.of("ranarr seed",4),Map.of(),Map.of(),false),options(RunType.HERBS));
+        assertEquals(4,plan.herbs);assertEquals(Integer.valueOf(4),plan.packing.get(item("Ranarr seed")));
+    }
+
+    @Test public void seedBoxFillsPatchesBeyondKnownSeeds()
+    {
+        for(String box:List.of("seed box","open seed box"))
+        {
+            RunPlanner.Plan plan=RunPlanner.plan(stock(99,Map.of(box,1,"ranarr seed",4),Map.of(),Map.of(),true),options(RunType.HERBS));
+            assertEquals(10,plan.herbs);assertEquals(Integer.valueOf(4),plan.packing.get(item("Ranarr seed")));
+            assertEquals(6,plan.steps.stream().filter(step->step.herbCrop==null).mapToInt(step->step.patch.herbs).sum());
+        }
     }
 
     @Test public void onlyRoutesPlantableHerbsWhenStockIsLimited()

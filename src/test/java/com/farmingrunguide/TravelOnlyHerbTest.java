@@ -74,7 +74,9 @@ public class TravelOnlyHerbTest
     @Test public void normalHerbModeRemainsSeedDependent()
     {
         Options o=routeOnly();o.runType=RunType.HERBS;
-        assertEquals(0,RunPlanner.plan(state(99,Map.of(),true),o).herbs);
+        Snapshot scanned=new Snapshot(99,99,99,99,Book.STANDARD,EnumSet.allOf(Quest.class),true,true,true,true,true,true,
+            Map.of(),Map.of(),RunePouchContents.EMPTY,RunePouchContents.EMPTY,Map.of(),true);
+        assertEquals(0,RunPlanner.plan(scanned,o).herbs);
         RunPlanner.Plan plan=RunPlanner.plan(state(99,Map.of("torstol seed",2),true),o);
         assertEquals(2,plan.herbs);assertEquals(Integer.valueOf(2),plan.packing.get(item("Torstol seed")));
         assertTrue(plan.packing.containsKey(BUCKET));
