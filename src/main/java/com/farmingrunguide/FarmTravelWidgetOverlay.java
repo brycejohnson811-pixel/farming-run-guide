@@ -8,9 +8,9 @@ import java.awt.Rectangle;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.InventoryID;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetInfo;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -39,20 +39,20 @@ final class FarmTravelWidgetOverlay extends Overlay
         {
             if(Book.of(client.getVarbitValue(VarbitID.SPELLBOOK))!=spell.book)return null;
             if(!draw(graphics,client.getWidget(spell.widget)))
-                tab(graphics,WidgetInfo.FIXED_VIEWPORT_MAGIC_ICON,WidgetInfo.RESIZABLE_VIEWPORT_MAGIC_ICON,WidgetInfo.RESIZABLE_VIEWPORT_BOTTOM_LINE_MAGIC_ICON);
+                tab(graphics,InterfaceID.Toplevel.ICON6,InterfaceID.ToplevelOsrsStretch.ICON6,InterfaceID.ToplevelPreEoc.ICON6);
         }
         else if(state.travel.item!=null)
         {
             if(GuideTravelTarget.held(client,state.travel.item,InventoryID.INVENTORY))
-                tab(graphics,WidgetInfo.FIXED_VIEWPORT_INVENTORY_ICON,WidgetInfo.RESIZABLE_VIEWPORT_INVENTORY_ICON,WidgetInfo.RESIZABLE_VIEWPORT_BOTTOM_LINE_INVENTORY_ICON);
+                tab(graphics,InterfaceID.Toplevel.ICON3,InterfaceID.ToplevelOsrsStretch.ICON3,InterfaceID.ToplevelPreEoc.ICON3);
             else if(GuideTravelTarget.held(client,state.travel.item,InventoryID.EQUIPMENT))
-                tab(graphics,WidgetInfo.FIXED_VIEWPORT_EQUIPMENT_ICON,WidgetInfo.RESIZABLE_VIEWPORT_EQUIPMENT_ICON,WidgetInfo.RESIZABLE_VIEWPORT_BOTTOM_LINE_EQUIPMENT_ICON);
+                tab(graphics,InterfaceID.Toplevel.ICON4,InterfaceID.ToplevelOsrsStretch.ICON4,InterfaceID.ToplevelPreEoc.ICON4);
         }
         return null;
     }
 
-    private void tab(Graphics2D g,WidgetInfo... candidates)
-    {for(WidgetInfo info:candidates)if(draw(g,client.getWidget(info)))return;}
+    private void tab(Graphics2D g,int... componentIds)
+    {for(int id:componentIds)if(draw(g,client.getWidget(id)))return;}
 
     private static boolean draw(Graphics2D graphics,Widget widget)
     {
