@@ -147,6 +147,23 @@ public class PanelSmokeTest
         });
     }
 
+    @Test public void bankButtonShowsOnlyWhilePlanningOrDuringARun() throws Exception
+    {
+        SwingUtilities.invokeAndWait(()->{
+            FarmingRunGuidePanel p=new FarmingRunGuidePanel(null,()->{});
+            p.acceptSnapshot(new Snapshot(32,37,1,1,Book.STANDARD,EnumSet.noneOf(Quest.class),true,
+                false,false,false,true,true,Map.of("staff of air",1),Map.of("ranarr seed",20)),null);
+            assertFalse(p.bankPacking().isEmpty());assertFalse(p.wantsStorageButtons());
+            p.onActivate();assertTrue(p.wantsStorageButtons());
+            p.onDeactivate();assertFalse(p.wantsStorageButtons());
+            findButton(p,"Start run").doClick();assertTrue(p.wantsStorageButtons());
+            for(int i=0;i<100&&findButton(p,"Done / next").isEnabled();i++)findButton(p,"Done / next").doClick();
+            assertTrue(labelContains(p,"Run complete"));assertFalse(p.wantsStorageButtons());
+            findButton(p,"Previous").doClick();assertTrue(p.wantsStorageButtons());
+            findButton(p,"End / replan").doClick();assertFalse(p.wantsStorageButtons());
+        });
+    }
+
     @Test public void recommendsShortestPathUntilItIsDetected() throws Exception
     {
         SwingUtilities.invokeAndWait(()->{

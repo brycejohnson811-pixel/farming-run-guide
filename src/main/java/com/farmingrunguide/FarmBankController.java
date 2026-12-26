@@ -61,7 +61,7 @@ final class FarmBankController
 
     String label(int itemId) { return isActive()?matches.get(itemId):null; }
 
-    void tick(Map<Need,Integer> packing,Snapshot live)
+    void tick(Map<Need,Integer> packing,Snapshot live,boolean showButton)
     {
         if(!running)return;
         if(!bankOpen())
@@ -89,23 +89,39 @@ final class FarmBankController
         }
         boolean filterChanged=!matches.keySet().equals(next.keySet());
         matches=Map.copyOf(next);
-        ensureButton();
+        // An open farming view always keeps its button, so there is a way back to the normal bank.
+        if(showButton||isActive())ensureButton();
+        else hideButton();
         if(isActive()&&filterChanged)
             clientThread.invokeLater(()->{if(isActive())search.layoutBank();});
         updateButton();
+    }
+
+    private static Widget existingButton(Widget frame)
+    {
+        Widget[] children=frame.getChildren();
+        if(children!=null)
+            for(Widget child:children)
+                if(child!=null&&NAME.equals(child.getName()))return child;
+        return null;
+    }
+
+    private void hideButton()
+    {
+        Widget frame=client.getWidget(InterfaceID.Bankmain.FRAME);
+        Widget existing=frame==null?null:existingButton(frame);
+        if(existing!=null&&!existing.isSelfHidden())existing.setHidden(true);
+        button=null;
     }
 
     private void ensureButton()
     {
         Widget frame=client.getWidget(InterfaceID.Bankmain.FRAME);
         if(frame==null||frame.isHidden())return;
-        Widget[] children=frame.getChildren();
-        boolean found=false;
-        if(children!=null)
-            for(Widget child:children)
-                if(child!=null&&NAME.equals(child.getName()))
-                {button=child;found=true;break;}
-        if(!found)
+        Widget existing=existingButton(frame);
+        boolean found=existing!=null;
+        if(found)button=existing;
+        else
         {
             button=frame.createChild(-1,WidgetType.GRAPHIC);
             button.setName(NAME);

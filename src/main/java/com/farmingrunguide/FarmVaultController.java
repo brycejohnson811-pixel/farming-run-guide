@@ -53,7 +53,7 @@ final class FarmVaultController
         return frame!=null&&!frame.isHidden();
     }
 
-    void tick(Map<Need,Integer> plan,Snapshot live)
+    void tick(Map<Need,Integer> plan,Snapshot live,boolean showButton)
     {
         if(!running)return;
         if(!isOpen()||!live.loggedIn)
@@ -83,7 +83,9 @@ final class FarmVaultController
         wantedNames=Set.copyOf(needed.keySet());
         // A route disappearing while the view is active must not leave the vault apparently empty.
         if(!planReady&&enabled){enabled=false;visibility.restore(this::stillAttached);}
-        ensureButton();
+        // An open farming view always keeps its button, so there is a way back to the normal vault.
+        if(showButton||enabled)ensureButton();
+        else hideButton();
         applyFilter();
         updateButton();
     }
@@ -179,14 +181,27 @@ final class FarmVaultController
         }
     }
 
+    private static Widget existingButton(Widget frame)
+    {
+        Widget[] children=frame.getChildren();
+        if(children!=null)
+            for(Widget w:children)if(w!=null&&NAME.equals(w.getName()))return w;
+        return null;
+    }
+
+    private void hideButton()
+    {
+        Widget frame=client.getWidget(InterfaceID.SeedVault.FRAME);
+        Widget existing=frame==null?null:existingButton(frame);
+        if(existing!=null&&!existing.isSelfHidden())existing.setHidden(true);
+        button=null;
+    }
+
     private void ensureButton()
     {
         Widget frame=client.getWidget(InterfaceID.SeedVault.FRAME);
         if(frame==null||frame.isHidden())return;
-        Widget[] children=frame.getChildren();
-        Widget existing=null;
-        if(children!=null)
-            for(Widget w:children)if(w!=null&&NAME.equals(w.getName())){existing=w;break;}
+        Widget existing=existingButton(frame);
         boolean created=existing==null;
         button=created?frame.createChild(-1,WidgetType.GRAPHIC):existing;
         if(created)

@@ -150,8 +150,8 @@ public class FarmingRunGuidePlugin extends Plugin
         {
             resetSession();guideScene.clear();
             publish(Snapshot.offline(),null,true);
-            farmBank.tick(Map.of(),Snapshot.offline());
-            farmVault.tick(Map.of(),Snapshot.offline());
+            farmBank.tick(Map.of(),Snapshot.offline(),false);
+            farmVault.tick(Map.of(),Snapshot.offline(),false);
         }
         if(state==GameState.LOGGED_IN)refreshRequested=true;
     }
@@ -235,8 +235,8 @@ public class FarmingRunGuidePlugin extends Plugin
         boolean seedVaultOpen=vaultOpen();
         if(!forced&&!itemsDirty&&!bankOpen&&!seedVaultOpen&&ticks%5!=0)
         {
-            farmBank.tick(Map.of(),previous);
-            farmVault.tick(Map.of(),previous);
+            farmBank.tick(Map.of(),previous,false);
+            farmVault.tick(Map.of(),previous,false);
             return;
         }
         itemsDirty=false;
@@ -265,8 +265,9 @@ public class FarmingRunGuidePlugin extends Plugin
         publish(state,profile,forced||profileChanged);
         FarmingRunGuidePanel p=panel;
         Map<Need,Integer> packing=p==null||profileChanged?Map.of():p.bankPacking();
-        farmBank.tick(packing,state);
-        farmVault.tick(packing,state);
+        boolean showButtons=p!=null&&p.wantsStorageButtons();
+        farmBank.tick(packing,state,showButtons);
+        farmVault.tick(packing,state,showButtons);
     }
 
     private Map<String,Integer> collect(ItemContainer container,boolean storage)

@@ -59,6 +59,11 @@ final class FarmingRunGuidePanel extends PluginPanel
         setWrapped(shortestPathNote,available?"Shortest Path detected. Full-map walking trails are available.":PATH_MISSING);
         shortestPathNote.setForeground(available?GREEN:GOLD);
     }
+    private volatile boolean open,runActive;
+    /** The bank and seed vault buttons only appear while planning in this sidebar or during a run. */
+    boolean wantsStorageButtons(){return open||runActive;}
+    @Override public void onActivate(){open=true;}
+    @Override public void onDeactivate(){open=false;}
     private GuideProgress guide;
     private volatile GuideProgress.View guideView;
     GuideProgress.View guideView(){return guideView;}
@@ -75,6 +80,8 @@ final class FarmingRunGuidePanel extends PluginPanel
         this.config=config; this.refresh=refresh;
         options.autoHerb=true;
         onScreenGuide.setSelected(true);globalTrail.setSelected(true);
+        // Also covers hiding the whole sidebar, which does not deactivate the selected panel.
+        addHierarchyListener(e->{if((e.getChangeFlags()&java.awt.event.HierarchyEvent.SHOWING_CHANGED)!=0)open=isShowing();});
         setLayout(new BorderLayout(0,8));
         setBackground(ColorScheme.DARK_GRAY_COLOR);
         JPanel shell=column();
@@ -462,6 +469,7 @@ final class FarmingRunGuidePanel extends PluginPanel
     {
         GuideProgress.View view=frozen&&guide!=null&&snapshot.loggedIn?guide.view():null;
         guideView=onScreenGuide.isSelected()&&view!=null?view.withGlobal(globalTrail.isSelected()):null;
+        runActive=view!=null&&!view.complete();
         guideCard.setVisible(view!=null);
         nextTask.setEnabled(view!=null&&!view.complete());backTask.setEnabled(view!=null&&guide.canBack());
         if(view==null)return;

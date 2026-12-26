@@ -80,7 +80,7 @@ Automated checks do not substitute for live testing.
 
 ## Farming bank view (since 1.2.0)
 
-- Open your personal bank, choose a farming run in the sidebar, then click the Farming icon near the top-right of the bank. The icon uses the game's existing Farming skill sprite.
+- Open your personal bank, choose a farming run in the sidebar, then click the Farming icon near the top-right of the bank. The icon uses the game's existing Farming skill sprite. It appears in the bank and seed vault only while this plugin's sidebar is open or a run is in progress.
 - RuneLite's built-in Bank Tags plugin is a dependency. A transient registered filter shows only currently outstanding items; no permanent item tags or custom layouts are created.
 - Matching items receive a green sprite outline. The small number is the **total still needed** across the route (for crop seeds when the vault has been scanned, it is the bank withdrawal portion); “ch” means charges, not jewelry pieces. For example, a necklace with four charges can satisfy a three-charge deficit. Daily-use items and refillable tools are highlighted until one is carried; verify their available charges or fill level yourself.
 - As you withdraw items, the filter updates on the next game tick. Items already in your inventory/equipment, including usable runes in either type of carried rune pouch, are excluded. If a useful pouch is banked, the filter shows the appropriate pouch and any remaining loose rune deficit, not redundant stacks covered by that pouch.
