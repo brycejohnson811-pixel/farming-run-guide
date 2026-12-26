@@ -1,6 +1,10 @@
 # Farming Run Guide for RuneLite
 
-Version 1.4.1 — a read-only farming-run planner for Old School RuneScape.
+Version 1.7.0 — a read-only farming-run planner for Old School RuneScape.
+
+## Recommended: use it with Shortest Path
+
+Install **Shortest Path** from the RuneLite Plugin Hub alongside this plugin. Farming Run Guide plans the stops and teleports, and Shortest Path draws the full walking trail after each teleport. It is optional: without it, trails only cover the area loaded around you. The sidebar shows whether it was detected.
 
 ## Quick start on Windows
 
@@ -15,27 +19,45 @@ Version 1.4.1 — a read-only farming-run planner for Old School RuneScape.
    The initial run downloads Gradle and RuneLite dependencies.
 4. In the separate RuneLite development client, log in. Enable **Farming Run Guide** in the plugins list if necessary, then click its green sprout sidebar icon.
 5. Open your personal bank and the Farming Guild seed vault once during this login so the plugin can detect stored supplies, teleport items and both seed inventories. Each snapshot updates while its respective interface is open.
-6. Pick **Herbs + allotments**, **Herbs only**, or **Allotments only**. Leave **Herb crop** on **Auto (highest level)** for the best eligible seeds you actually own, or explicitly select one herb. Choose your allotment crop, compost method and starting location.
+6. Pick **Herbs + allotments**, **Herbs only**, **Allotments only**, or **Herbs - travel only**. Leave **Herb crop** on **Auto (highest level)** for the best eligible seeds you actually own, or explicitly select one herb. Choose your allotment crop, compost method and starting location.
 7. Open **Teleports**. Keep automatic detection on for items you own, manually confirm built house features and other known unlocks, and turn off unavailable or exhausted options.
-8. Return to **Run plan**. While your bank is open, click the Farming skill icon near its top-right corner to filter and highlight the outstanding supplies. Manually withdraw the displayed amounts and click the icon again to return to the normal bank. Carried rune pouch contents are counted automatically; inspect any locked or unrouted patches. Hit **Start run** to lock the route, then check off stops as you manually farm them. **End / replan** unlocks the controls and builds a new route.
+8. Return to **Run plan**. While your bank is open, click the Farming skill icon near its top-right corner to filter and highlight the outstanding supplies. Manually withdraw the displayed amounts and click the icon again to return to the normal bank. Carried rune pouch contents are counted automatically; inspect any locked or unrouted patches. Hit **Start run** to lock the route, then follow the on-screen guide. Right-click its panel and choose **Done / next** after finishing each patch, or use **Done / next** in the sidebar. **Previous step** undoes the previous task. You can also check off entire stops. **End / replan** unlocks the controls and builds a new route.
 
 For macOS/Linux use `./gradlew run`. If using a Jagex Account, follow the official [RuneLite development-client login instructions](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts). Do not put authentication credentials in the project.
 
-This is an unpublished local development plugin. It cannot simply be dropped into a normal RuneLite installation. A public release requires the RuneLite Plugin Hub submission and review process.
+These steps run the source in a development client. To use the released version, install **Farming Run Guide** from the Plugin Hub in RuneLite.
+
+## Herb travel-only mode (1.7.0)
+
+Choose **Herbs - travel only** under **Patch types** to plan the fastest modeled route covering your eligible, reachable herb patches without depending on your seed stock. The Farming level, quests, diaries, teleport availability, and starting-location checks still apply.
+
+The packing list and Farming bank filter contain only the selected route's travel supplies (teleport items, runes, charges, and travel equipment such as a fairy-ring staff). Your own herb seeds, compost, and farming tools are not included. Crop and compost controls are hidden in this mode; the seed-vault filter is inactive because no seeds are requested. You can choose and pack your own farming supplies normally.
+
+The on-screen guide still highlights teleports, draws walking trails without numbers, and guides you to each herb patch. Complete each patch manually and select **Done / next** to move on. Choose **Herbs only** to return to the regular seed-planning mode.
+
+## Continuous travel and patch guide
+
+- Start a run to display the current stop number, patch type, allocated seed, and compost/watering instructions. The existing route and seed mix remain frozen.
+- Install and enable **Shortest Path** from the RuneLite Plugin Hub, including in the development client. Leave **Full map trail (Shortest Path)** enabled in the run guide. Our plugin sends the route destination through its documented [PluginMessage API](https://github.com/Skretzo/shortest-path/blob/master/docs/Cross-plugin-communication.md); no copied collision map or extra network requests are required. It temporarily requests teal tiles without step numbers and disables unrelated inventory/spell teleports for the walking leg so the route remains faithful to the packing plan. Shortest Path handles long routes and its enabled transport/shortcut options; the guide does not simulate clicks or movement. The guide replaces the other plugin's active path during a run. End the run to clear that path and its temporary overrides.
+- Before leaving, the guide highlights the specific selected teleport spell or its Magic tab, or outlines the selected teleport item in inventory/equipment using the same supply-matching rules as the planner. It detects the observed arrival location and switches to the walking stage without advancing the farming task. For Civitas illa Fortis, it first directs the player to Renu for the Hunter Guild quetzal, then to Ortus Farm; the quetzal is outlined when loaded. For POH, boats, stairs, minigames and other complex transports, follow the transport instructions and use Shortest Path's enabled navigation features. If a landing is not recognized or you choose a different route, right-click the guide and select **Walk from here**.
+- The guide detects farming objects in the loaded scene and outlines the active patch in amber. Teal dots and unnumbered waypoints mark a local shortest walk to its edge, respecting RuneLite collision checks. Without Shortest Path, the guide can still highlight the teleport and show a local, collision-checked approach to a nearby anchor, but cannot guarantee navigation across unloaded regions. The farm anchors are approximate until the actual crop loads.
+- After harvesting/clearing, planting, and composting/watering as applicable, right-click the overlay and select **Done / next**, or press the sidebar button. Progress is manual; it does not infer growth, harvest success, or automatically click/use anything. A full-stop checkbox completes all tasks at that stop. **Previous** lets you correct an accidental advance.
+- The in-game display can be disabled with **Show in-game guide and trail** while keeping the sidebar checklist. Ending the run, logging out, or changing character clears progress.
+- Patch location/transform slots are based on RuneLite's open-source [FarmingWorld region table](https://github.com/runelite/runelite/blob/master/runelite-client/src/main/java/net/runelite/client/plugins/timetracking/farming/FarmingWorld.java) and gameval object/varbit IDs; new object definitions are matched conservatively by name. A live-client check of the target and trail at every supported site is still required for this update.
 
 ## Publishing to the RuneLite Plugin Hub
 
-Version 1.4.1 replaces the previous direct Bank Tags configuration cleanup with its public BankTagsService close operation. The plugin only checks the remembered tag read-only, and never closes an unrelated active or remembered tag. The build defaults to the official template's `latest.release` dependency; the verified 1.13.10 build can be reproduced with `-PruneliteVersion=1.13.10`.
+Version 1.4.1 replaced the previous direct Bank Tags configuration cleanup with its public BankTagsService close operation. The plugin only checks the remembered tag read-only, and never closes an unrelated active or remembered tag. The build defaults to the official template's `latest.release` dependency. This update was compiled against the saved RuneLite 1.13.10 client/API JARs; run `-PruneliteVersion=1.13.10` to select that version.
 
-1. Edit the `author=` entry in `runelite-plugin.properties` to your chosen public author name, and adjust the LICENSE copyright attribution if appropriate. This project includes a BSD 2-Clause license.
+1. Verify the `author=` entry in `runelite-plugin.properties` to your chosen public author name, and adjust the LICENSE copyright attribution if appropriate. This project includes a BSD 2-Clause license.
 2. Run `./gradlew clean build` (Windows: `.\gradlew.bat clean build`) using the currently published RuneLite release. Run `./gradlew run` and manually exercise the bank and seed vault, account switching, logout, crop choices, and the route guide. Check with another bank tag active and with Bank Tags' remember-tab feature enabled.
-3. Create a public, empty GitHub repository, then commit/push the files from this project directory (not the ZIP, and not generated build/cache output).
-4. Fork https://github.com/runelite/plugin-hub and create a branch. Add one extensionless file called `plugins/farming-run-guide` containing exactly two entries: `repository=https://github.com/YOUR_USER/farming-run-guide.git` and `commit=FULL_40_CHARACTER_HASH` (one entry per line).
-5. Submit a pull request from the fork branch to `runelite/plugin-hub` master. Describe the route planning, crop selection, and client-side filters honestly; explicitly note that all withdrawals and farming interactions remain manual. Check the build and reviewer feedback, and update the referenced commit in the same pull request if needed.
+3. After passing live testing, commit and push the updated source files to the existing public repository (not the ZIP or generated build/cache output).
+4. Update your fork of https://github.com/runelite/plugin-hub from upstream master, then create a new branch. Change only the `commit=` line of the existing extensionless `plugins/farming-run-guide` file to the full 40-character commit hash of the tested source.
+5. Submit an update pull request from that branch to `runelite/plugin-hub` master. Describe the new in-game overlay, local walking trail and manual progress, and report live tests actually completed. Check the build and reviewer feedback, and update the referenced commit in the same pull request if needed.
 
 Official instructions: https://github.com/runelite/plugin-hub#submitting-a-plugin
 
-The automated checks and code review cannot substitute for live testing. Approval is not guaranteed; the new seed-vault filter changes native widget visibility and must be reviewed. Do not describe the plugin as officially approved until it is actually accepted.
+Automated checks do not substitute for live testing.
 
 ## Farming seed-vault view (new in 1.4.0)
 
@@ -63,7 +85,7 @@ The automated checks and code review cannot substitute for live testing. Approva
 - Matching items receive a green sprite outline. The small number is the **total still needed** across the route (for crop seeds when the vault has been scanned, it is the bank withdrawal portion); “ch” means charges, not jewelry pieces. For example, a necklace with four charges can satisfy a three-charge deficit. Daily-use items and refillable tools are highlighted until one is carried; verify their available charges or fill level yourself.
 - As you withdraw items, the filter updates on the next game tick. Items already in your inventory/equipment, including usable runes in either type of carried rune pouch, are excluded. If a useful pouch is banked, the filter shows the appropriate pouch and any remaining loose rune deficit, not redundant stacks covered by that pouch.
 - Click the icon again to restore the normal bank. Search or select another bank tag to leave the farming view. An empty filtered bank can mean everything is packed **or** the needed items are not in the bank; check the sidebar.
-- Withdraw unnoted items, and manually equip wearable items and confirm charges. This plugin does not click, withdraw, equip, use items, or operate the game for you. It does not reserve inventory slots or bank space. A locked run retains its original packing requirements; the bank uses current carried items rather than the frozen sidebar stock.
+- Withdraw unnoted items, and manually equip wearable items and confirm charges. This plugin does not click, withdraw, equip, use items, or operate the game for you. It does not reserve inventory slots or bank space. A locked run keeps its original packing list in the sidebar, while the bank and vault views count only unfinished stops. A stop's teleport supplies stop counting once you mark any of its patches done, so mark finished patches before banking mid-run.
 
 ## What the guide covers
 
@@ -111,7 +133,7 @@ A route may omit an unlocked patch when no supported enabled transport can reach
 - One compost dose per planted patch; choose ultracompost, supercompost, compost, a bottomless compost bucket, or no compost.
 - Spade, rake and seed dibber are included conservatively unless you have stocked the leprechaun tools. Optional watering can for allotments.
 - Check **Compost stocked at leprechaun** if you have stocked your chosen compost there. The guide lists the number of doses needed to verify rather than treating them as carry inventory.
-- Teleport charges, consumable tablets/basalt, runes and reusable travel items are totaled across the route. The spell list assumes normal rune costs (not combination-rune substitution, elemental staff discounts, or infinite rune items). Standard and divine rune pouch contents are included in packed totals when the matching pouch is actually carried. Trouver-locked variants are supported; combinations are read as their actual rune type, not substituted for base runes.
+- Teleport charges, consumable tablets/basalt, runes and reusable travel items are totaled across the route. The spell list shows normal rune costs, then credits what you carry. One elemental staff (basic, battle, mystic, or a Kodai wand) covers its runes; only the most useful one is credited because you can wield one at a time, and you must equip it before casting. Each carried combination rune is credited as one elemental rune, so carry a few spares. Elemental tomes and staves still in the bank are not credited. Standard and divine rune pouch contents are included in packed totals when the matching pouch is actually carried. Trouver-locked variants are supported; combination runes inside them are credited in the same way.
 - Full-run supplies are not necessarily all intended to fit into 28 inventory spaces at once. Use a charged bottomless compost bucket or stock shared leprechaun compost, note harvests and replenish supplies. Bring food/stamina as appropriate for the route.
 
 Settings persist per RuneScape profile through RuneLite's ConfigManager. The current plan's checklist is session-only. During a locked run, inventory spending cannot reshuffle the route; the pack list is an original reference until you end/replan.
@@ -131,7 +153,7 @@ To override the dependency following a RuneLite update:
 .\gradlew.bat -PruneliteVersion=latest.release run
 ```
 
-Tests cover complete patch coverage and packing, Farming Guild tiers, quest/diary/manual gates, crop levels, spell/teleport detection, charge limits, minigame cooldowns, starting location and walking links, aggregated supplies, empty/offline plans, and a headless Swing sidebar smoke test.
+Tests cover travel-only herb routing without seeds, travel-only packing, normal crop planning regression, guide progression, teleport stage transitions, teleport item selection, waypoint routing, global-path settings, patch selection, complete patch coverage and packing, Farming Guild tiers, quest/diary/manual gates, crop levels, spell/teleport detection, charge limits, minigame cooldowns, starting location and walking links, aggregated supplies, empty/offline plans, and a headless Swing sidebar smoke test.
 
 ## Manual live-client smoke test
 
@@ -143,13 +165,16 @@ Tests cover complete patch coverage and packing, Farming Guild tiers, quest/diar
 6. Click the Farming bank icon and verify unrelated items disappear, actual needed sprites have green outlines and the quantity badges reflect remaining amounts. Withdraw a partial quantity, then the rest; check updates on the next game tick. Repeat with charged jewelry, both banked pouch types and a missing bank item. Click the button off, change bank tabs/search, close and reopen the bank, resize the bank, and disable/re-enable the plugin. Check that normal bank usage still works and that the transient tag does not persist.
 7. Open the Farming Guild seed vault, then the bank, with several herb seed types. Check Auto chooses the highest level the character can grow, mixes types if there are insufficient top-tier seeds, and shows correct bank/vault withdrawal quantities. Test an empty vault, unavailable Farming levels, vault-only stock, partial bank stock, and manual herb selection. With the bank filter active, only the bank portion should appear. Close/reopen storage and switch accounts to validate the session cache.
 8. Open the seed vault and click its Farming icon. Verify needed seed sprites remain visible and green, unrelated sprites are hidden, and the required counts update after partial/full manual withdrawals. Check native search, categories, favourites, placeholders, viewport resize, and close/reopen. Toggle off and disable/re-enable the plugin to confirm all native items return without changing their original slots.
-9. Start a run, manually use a teleport, and check off a stop. Ensure the route stays locked. End and replan.
+9. Start a run, manually use a teleport, and verify the overlay shows the correct stop, allocated seed, and compost. Walk to each target using the unnumbered waypoints, checking that the path routes around fences. Test both allotments, manual next/previous, stop checkboxes, display toggles, the exact teleport spell and Magic tab, carried/equipped teleport items, arrival switches, Fortis → Renu → Hunter Guild → Ortus, the full-map integration, fallback without Shortest Path, Walk from here, logout, and End / replan. Test the newly added overlays at all supported farming sites before submitting the update.
 10. Verify a second account does not inherit the first account's manually confirmed unlocks.
 11. Compare the approximate travel times and directions with the actual routes you take. Report any mismatch before relying on it.
 
 No gameplay, live login, input injection, or network data collection is performed by this plugin. The live-client integration still requires your manual test.
 
 ## Data references
+
+- Full-map navigation: [Shortest Path](https://github.com/Skretzo/shortest-path) by Skretzo / contributors, using its documented cross-plugin API. Teleport and quetzal landing coordinates checked against its public transport TSVs. This update does not bundle the external plugin or its map data.
+- Farm navigation anchors: OSRS Wiki [Herb patch](https://oldschool.runescape.wiki/w/Herb_patch) and [Allotment patch](https://oldschool.runescape.wiki/w/Allotment_patch) map centers; precise farm footprints are resolved in the live scene.
 
 Factual patch, crop, teleport and unlock requirements were checked against the OSRS Wiki:
 - https://oldschool.runescape.wiki/w/Herb_patch

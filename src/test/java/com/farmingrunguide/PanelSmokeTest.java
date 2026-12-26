@@ -29,14 +29,66 @@ public class PanelSmokeTest
             JButton start=findButton(p,"Start run");
             assertNotNull(start);assertTrue(start.isEnabled());start.doClick();
             assertTrue(labelContains(p,"Run locked"));
+            assertNotNull(p.guideView());
+            GuideProgress.Task first=p.guideView().task;
+            assertNotNull(first);
+            assertTrue(labelContains(p,"Current step"));
+            JButton next=findButton(p,"Done / next");assertNotNull(next);next.doClick();
+            assertEquals(1,p.guideView().doneTasks);
+            findButton(p,"Previous").doClick();
+            assertEquals(first,p.guideView().task);
+            assertEquals(0,p.guideView().doneTasks);
             assertEquals(packing,p.bankPacking());
             JButton end=findButton(p,"End / replan");assertNotNull(end);end.doClick();
             assertTrue(labelContains(p,"Packing list"));
+            assertNull(p.guideView());
             p.acceptSnapshot(Snapshot.offline(),null);
             assertTrue(labelContains(p,"Waiting for character"));
             assertTrue(p.bankPacking().isEmpty());
         });
     }
+    @Test public void travelOnlyModeHidesCropInputsAndRetainsGuideWithoutSeeds() throws Exception
+    {
+        SwingUtilities.invokeAndWait(()->{
+            FarmingRunGuidePanel panel=new FarmingRunGuidePanel(null,()->{});
+            Snapshot state=new Snapshot(99,99,99,99,Book.STANDARD,EnumSet.allOf(Quest.class),
+                true,true,true,true,true,true,Map.of(),Map.of());
+            panel.acceptSnapshot(state,null);
+            javax.swing.JComboBox<?> modes=findRunTypeBox(panel);
+            assertNotNull(modes);modes.setSelectedItem(RunType.HERB_TRAVEL);
+            assertTrue(labelContains(panel,"Travel supplies"));
+            assertFalse(labelContains(panel,"Auto herb selection"));
+            assertFalse(panel.bankPacking().isEmpty());
+            assertFalse(panel.bankPacking().keySet().stream().anyMatch(SeedStock::isCropSeed));
+            assertFalse(findCropBox(panel).isEnabled());
+            findButton(panel,"Start run").doClick();
+            assertNotNull(panel.guideView());assertTrue(panel.guideView().task.selfManaged());
+            assertTrue(labelContains(panel,"Farm this patch using your own supplies"));
+            findButton(panel,"End / replan").doClick();
+            modes.setSelectedItem(RunType.HERBS);
+            assertTrue(labelContains(panel,"Auto herb selection"));
+            assertTrue(findCropBox(panel).isEnabled());
+        });
+    }
+
+    private static javax.swing.JComboBox<?> findRunTypeBox(Container root)
+    {
+        for(Component c:root.getComponents())
+        {
+            if(c instanceof javax.swing.JComboBox)
+            {
+                javax.swing.JComboBox<?> box=(javax.swing.JComboBox<?>)c;
+                if(box.getItemCount()>0&&box.getItemAt(0) instanceof RunType)return box;
+            }
+            if(c instanceof Container)
+            {
+                javax.swing.JComboBox<?> found=findRunTypeBox((Container)c);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+
     @Test public void packingListShowsRunesAlreadyInPouch() throws Exception
     {
         SwingUtilities.invokeAndWait(()->{
@@ -72,6 +124,39 @@ public class PanelSmokeTest
             assertFalse(labelContains(p,"Auto herb selection"));
             assertTrue(p.bankPacking().containsKey(item("Ranarr seed")));
             assertFalse(p.bankPacking().containsKey(item("Dwarf weed seed")));
+        });
+    }
+
+    @Test public void bankViewShrinksDuringRunAndStaffIsShown() throws Exception
+    {
+        SwingUtilities.invokeAndWait(()->{
+            FarmingRunGuidePanel p=new FarmingRunGuidePanel(null,()->{});
+            p.acceptSnapshot(new Snapshot(32,37,1,1,Book.STANDARD,EnumSet.noneOf(Quest.class),true,
+                false,false,false,true,true,Map.of("staff of air",1),Map.of("ranarr seed",20)),null);
+            assertTrue(labelContains(p,"Covered — wield staff of air"));
+            Map<Need,Integer> before=p.bankPacking();
+            int seeds=before.get(item("Ranarr seed"));
+            findButton(p,"Start run").doClick();
+            assertEquals(before,p.bankPacking());
+            findButton(p,"Done / next").doClick();
+            assertEquals(seeds-1,(int)p.bankPacking().getOrDefault(item("Ranarr seed"),0));
+            findButton(p,"Previous").doClick();
+            assertEquals(before,p.bankPacking());
+            findButton(p,"End / replan").doClick();
+            assertEquals(before,p.bankPacking());
+        });
+    }
+
+    @Test public void recommendsShortestPathUntilItIsDetected() throws Exception
+    {
+        SwingUtilities.invokeAndWait(()->{
+            FarmingRunGuidePanel p=new FarmingRunGuidePanel(null,()->{});
+            assertTrue(labelContains(p,"Works best with the Shortest Path plugin"));
+            p.setShortestPath(true);
+            assertTrue(labelContains(p,"Shortest Path detected"));
+            assertFalse(labelContains(p,"Works best with"));
+            p.setShortestPath(false);
+            assertTrue(labelContains(p,"Works best with the Shortest Path plugin"));
         });
     }
 

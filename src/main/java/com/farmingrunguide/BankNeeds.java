@@ -21,12 +21,14 @@ final class BankNeeds
         RunePouchContents.Kind wanted=RunePouchContents.Kind.NONE;
         if(live.loggedIn)
         {
+            RuneCover cover=RuneCover.of(packing,live);
             for(Map.Entry<Need,Integer> entry:packing.entrySet())
             {
                 Need need=entry.getKey();
                 int required=need.unit==Unit.VERIFY?1:entry.getValue();
-                int deficit=Math.max(0,required-live.packedCount(need));
-                int fromPouch=Math.min(deficit,live.bankPouchCount(need));
+                if(cover.staffCovers(need))continue;
+                int deficit=Math.max(0,required-live.packedCount(need)-cover.combinationRunes(need));
+                int fromPouch=Math.min(deficit,live.bankPouchCount(need)+cover.bankPouchCombinationRunes(need));
                 if(fromPouch>0)
                 {
                     wanted=live.bankPouch.kind;

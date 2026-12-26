@@ -35,6 +35,9 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ExternalPluginsChanged;
+import net.runelite.client.events.PluginChanged;
+import net.runelite.client.events.PluginMessage;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.PluginDependency;
@@ -48,7 +51,7 @@ import static com.farmingrunguide.FarmData.*;
 @PluginDependency(BankTagsPlugin.class)
 @PluginDescriptor(
     name="Farming Run Guide",
-    description="Personalized herb and allotment route planner and packing checklist.",
+    description="Personalized farming route planner, packing checklist and in-game patch guide. Use with Shortest Path for full-map trails.",
     tags={"farming","herbs","allotment","route","teleport","guide"}
 )
 public class FarmingRunGuidePlugin extends Plugin
@@ -67,8 +70,24 @@ public class FarmingRunGuidePlugin extends Plugin
     @Inject private FarmVaultController farmVault;
     @Inject private FarmBankOverlay farmBankOverlay;
     @Inject private OverlayManager overlayManager;
+    @Inject private GuideScene guideScene;
+    @Inject private GuideGlobalPath guideGlobalPath;
+    @Inject private FarmTravelItemOverlay farmTravelItemOverlay;
+    @Inject private FarmTravelWidgetOverlay farmTravelWidgetOverlay;
+    @Inject private FarmGuideStatusOverlay farmGuideStatusOverlay;
+    @Inject private FarmGuideSceneOverlay farmGuideSceneOverlay;
     private volatile FarmingRunGuidePanel panel;
     private volatile NavigationButton navigation;
+    GuideProgress.View guideView(){FarmingRunGuidePanel p=panel;return active&&p!=null?p.guideView():null;}
+    void advanceGuide(boolean back)
+    {
+        FarmingRunGuidePanel p=panel;
+        if(active&&p!=null)SwingUtilities.invokeLater(()->{if(active&&p==panel)p.advanceGuide(back);});
+    }
+    void walkFromHere()
+    {
+        clientThread.invokeLater(()->{if(active)guideScene.walkFromHere(guideView());});
+    }
     private volatile boolean active,refreshRequested,resetRequested;
     private volatile int lifecycle;
     // These snapshots are accessed on the client thread. The panel only receives immutable copies.
@@ -84,11 +103,14 @@ public class FarmingRunGuidePlugin extends Plugin
     {
         active=true;int generation=++lifecycle; refreshRequested=true;resetRequested=true;
         overlayManager.add(farmBankOverlay);
+        overlayManager.add(farmGuideStatusOverlay);overlayManager.add(farmGuideSceneOverlay);
+        overlayManager.add(farmTravelItemOverlay);overlayManager.add(farmTravelWidgetOverlay);
         clientThread.invokeLater(()->{if(active&&generation==lifecycle){farmBank.start();farmVault.start();}});
         SwingUtilities.invokeLater(()->{
             if(!active||generation!=lifecycle)return;
             FarmingRunGuidePanel p=new FarmingRunGuidePanel(configManager,()->refreshRequested=true);
             NavigationButton button=NavigationButton.builder().tooltip("Farming Run Guide").priority(7).icon(icon()).panel(p).build();
+            p.setShortestPath(guideGlobalPath.available());
             panel=p;navigation=button;toolbar.addNavigation(button);
             refreshRequested=true;
         });
@@ -98,12 +120,27 @@ public class FarmingRunGuidePlugin extends Plugin
     {
         active=false; int generation=++lifecycle;
         overlayManager.remove(farmBankOverlay);
-        clientThread.invokeLater(()->{if(!active&&generation==lifecycle){farmBank.stop();farmVault.stop();}});
+        overlayManager.remove(farmGuideStatusOverlay);overlayManager.remove(farmGuideSceneOverlay);
+        overlayManager.remove(farmTravelItemOverlay);overlayManager.remove(farmTravelWidgetOverlay);
+        clientThread.invokeLater(()->{if(!active&&generation==lifecycle){farmBank.stop();farmVault.stop();guideScene.clear();}});
         NavigationButton old=navigation;navigation=null;panel=null;
         if(old!=null)SwingUtilities.invokeLater(()->toolbar.removeNavigation(old));
         // Clear session data at the next start, no background tasks or external data access.
         refreshRequested=true;
     }
+
+    // Other plugins can be installed, enabled or removed while the sidebar is open.
+    @Subscribe public void onPluginChanged(PluginChanged event){refreshShortestPath();}
+    @Subscribe public void onExternalPluginsChanged(ExternalPluginsChanged event){refreshShortestPath();}
+    private void refreshShortestPath()
+    {
+        SwingUtilities.invokeLater(()->{
+            FarmingRunGuidePanel p=panel;
+            if(active&&p!=null)p.setShortestPath(guideGlobalPath.available());
+        });
+    }
+
+    @Subscribe public void onPluginMessage(PluginMessage event){guideGlobalPath.message(event);}
 
     @Subscribe public void onGameStateChanged(GameStateChanged event)
     {
@@ -111,7 +148,7 @@ public class FarmingRunGuidePlugin extends Plugin
         GameState state=event.getGameState();
         if(state==GameState.LOGIN_SCREEN||state==GameState.LOGIN_SCREEN_AUTHENTICATOR)
         {
-            resetSession();
+            resetSession();guideScene.clear();
             publish(Snapshot.offline(),null,true);
             farmBank.tick(Map.of(),Snapshot.offline());
             farmVault.tick(Map.of(),Snapshot.offline());
@@ -178,6 +215,7 @@ public class FarmingRunGuidePlugin extends Plugin
         if(!active||client.getGameState()!=GameState.LOGGED_IN||client.getLocalPlayer()==null)return;
         if(resetRequested){resetRequested=false;resetSession();refreshRequested=true;}
         ++ticks;
+        guideScene.update(guideView());
         String profile=configManager.getRSProfileKey();
         boolean profileChanged=!Objects.equals(profile,previousProfile);
         if(profileChanged&&previousProfile!=null) { resetSession();refreshRequested=true; }

@@ -26,12 +26,13 @@ final class RunPlanner
             this.site=site;
             herbLock=o.runType.herbs&&site.herbs>0?site.herbLock(s,o):null;
             allotmentLock=o.runType.allotments&&site.allotments>0?site.allotmentLock(s,o):null;
-            herbs=o.runType.herbs&&site.herbs>0&&herbLock==null&&(o.autoHerb||o.herb!=null&&s.farming>=o.herb.level)?site.herbs:0;
+            herbs=o.runType.herbs&&site.herbs>0&&herbLock==null&&(o.runType.travelOnly||o.autoHerb||o.herb!=null&&s.farming>=o.herb.level)?site.herbs:0;
             allotments=o.runType.allotments&&site.allotments>0&&allotmentLock==null&&o.allotment!=null&&s.farming>=o.allotment.level?site.allotments:0;
         }
-        Candidate(Candidate original,int herbs)
+        Candidate(Candidate original,int herbs){this(original,herbs,original.allotments);}
+        Candidate(Candidate original,int herbs,int allotments)
         {
-            site=original.site;this.herbs=herbs;allotments=original.allotments;
+            site=original.site;this.herbs=herbs;this.allotments=allotments;
             herbLock=original.herbLock;allotmentLock=original.allotmentLock;
         }
         int count() { return herbs+allotments; }
@@ -70,8 +71,9 @@ final class RunPlanner
         Map<Site,List<Leg>> options=TravelCatalog.available(s,o);
         int neckLimit=o.access(Family.SKILLS)==Access.CONFIRMED?4:Math.min(4,s.count(SKILLS));
         int herbPatches=eligible.stream().mapToInt(c->c.herbs).sum();
-        List<Crop> herbSeeds=o.autoHerb?SeedStock.bestHerbs(s,herbPatches):List.of();
-        int herbLimit=o.autoHerb?herbSeeds.size():herbPatches;
+        boolean autoSelect=o.autoHerb&&!o.runType.travelOnly;
+        List<Crop> herbSeeds=autoSelect?SeedStock.bestHerbs(s,herbPatches):List.of();
+        int herbLimit=autoSelect?herbSeeds.size():herbPatches;
         if(herbLimit==0)eligible.removeIf(c->c.allotments==0);
         List<Step> raw=solve(eligible,options,s,o.startAt,neckLimit,herbLimit);
         // Reserve seeds for herb-only stops first, then assign remaining seeds to mixed stops.
@@ -90,7 +92,7 @@ final class RunPlanner
         for(int i=0;i<raw.size();i++)
         {
             Step step=raw.get(i);
-            Crop herb=plant[i]?(o.autoHerb?herbSeeds.get(seedIndex++):o.herb):null;
+            Crop herb=plant[i]&&!o.runType.travelOnly?(autoSelect?herbSeeds.get(seedIndex++):o.herb):null;
             steps.add(new Step(new Candidate(step.patch,plant[i]?step.patch.herbs:0),step.leg,herb));
         }
         Map<Need,Integer> packing=pack(steps,o);
@@ -188,30 +190,35 @@ final class RunPlanner
     {
         Map<Need,Integer> list=new LinkedHashMap<>();
         if(route.isEmpty()) return list;
-        int herbs=route.stream().mapToInt(step->step.patch.herbs).sum(), allotments=route.stream().mapToInt(step->step.patch.allotments).sum();
-        if(!o.toolsStored)
+        // Travel-only plans deliberately omit seeds, farming tools and compost.
+        if(!o.runType.travelOnly)
         {
-            list.put(reusable("Spade"),1); list.put(reusable("Rake"),1); list.put(reusable("Seed dibber"),1);
-        }
-        for(Step step:route)
-        {
-            if(step.patch.herbs==0)continue;
-            Crop crop=step.herbCrop==null?o.herb:step.herbCrop;
-            if(crop!=null)list.merge(item(crop.seed),step.patch.herbs,Integer::sum);
-        }
-        if(allotments>0)
-        {
-            list.put(item(o.allotment.seed),allotments*3);
-            if(o.waterAllotments) list.put(WATER_CAN,1);
-        }
-        int total=herbs+allotments;
-        if(!o.compostStored || o.compost==Compost.BOTTOMLESS) switch(o.compost)
-        {
-            case ULTRA:list.put(item("Ultracompost"),total);break;
-            case SUPER:list.put(item("Supercompost"),total);break;
-            case BASIC:list.put(item("Compost"),total);break;
-            case BOTTOMLESS:list.put(BUCKET,total);break;
-            default:break;
+            int herbs=route.stream().mapToInt(step->step.patch.herbs).sum(), allotments=route.stream().mapToInt(step->step.patch.allotments).sum();
+            // Remaining stops can be travel-only once their patches are done.
+            if(!o.toolsStored&&herbs+allotments>0)
+            {
+                list.put(reusable("Spade"),1); list.put(reusable("Rake"),1); list.put(reusable("Seed dibber"),1);
+            }
+            for(Step step:route)
+            {
+                if(step.patch.herbs==0)continue;
+                Crop crop=step.herbCrop==null?o.herb:step.herbCrop;
+                if(crop!=null)list.merge(item(crop.seed),step.patch.herbs,Integer::sum);
+            }
+            if(allotments>0)
+            {
+                list.put(item(o.allotment.seed),allotments*3);
+                if(o.waterAllotments) list.put(WATER_CAN,1);
+            }
+            int total=herbs+allotments;
+            if(total>0&&(!o.compostStored || o.compost==Compost.BOTTOMLESS)) switch(o.compost)
+            {
+                case ULTRA:list.put(item("Ultracompost"),total);break;
+                case SUPER:list.put(item("Supercompost"),total);break;
+                case BASIC:list.put(item("Compost"),total);break;
+                case BOTTOMLESS:list.put(BUCKET,total);break;
+                default:break;
+            }
         }
         for(Step step:route)
         {

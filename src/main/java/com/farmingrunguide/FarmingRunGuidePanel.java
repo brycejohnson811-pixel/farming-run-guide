@@ -7,10 +7,8 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -48,7 +46,22 @@ final class FarmingRunGuidePanel extends PluginPanel
     private final JPanel body=new JPanel(new BorderLayout()), routeView=column(), travelView=column(), list=column();
     private final JLabel subtitle=wrapped("",MUTED), summary=wrapped("",GREEN), progress=wrapped("",MUTED);
     private final JButton startRun=new JButton("Start run"), refreshButton=new JButton("Refresh");
-    private final Set<Site> completed=EnumSet.noneOf(Site.class);
+    private final JCheckBox onScreenGuide=check("Show in-game guide and trail");
+    private final JCheckBox globalTrail=check("Full map trail (Shortest Path)");
+    private final JButton nextTask=new JButton("Done / next"), backTask=new JButton("Previous");
+    private final JLabel currentTask=wrapped("",GREEN);
+    private final JPanel guideCard=card(), cropSettings=column();
+    private final JLabel travelOnlyNote=wrapped("Teleports and travel supplies only. Bring your own seeds, tools and compost.",MUTED);
+    private static final String PATH_MISSING="Works best with the Shortest Path plugin. Install it from the Plugin Hub for full-map walking trails. Without it, trails only cover the area around you.";
+    private final JLabel shortestPathNote=wrapped(PATH_MISSING,GOLD);
+    void setShortestPath(boolean available)
+    {
+        setWrapped(shortestPathNote,available?"Shortest Path detected. Full-map walking trails are available.":PATH_MISSING);
+        shortestPathNote.setForeground(available?GREEN:GOLD);
+    }
+    private GuideProgress guide;
+    private volatile GuideProgress.View guideView;
+    GuideProgress.View guideView(){return guideView;}
     private Snapshot snapshot=Snapshot.offline(), packingSnapshot;
     private RunPlanner.Plan plan;
     private volatile Map<Need,Integer> bankPacking=Map.of();
@@ -61,6 +74,7 @@ final class FarmingRunGuidePanel extends PluginPanel
     {
         this.config=config; this.refresh=refresh;
         options.autoHerb=true;
+        onScreenGuide.setSelected(true);globalTrail.setSelected(true);
         setLayout(new BorderLayout(0,8));
         setBackground(ColorScheme.DARK_GRAY_COLOR);
         JPanel shell=column();
@@ -87,25 +101,36 @@ final class FarmingRunGuidePanel extends PluginPanel
         JPanel settings=card();
         settings.add(heading("Plan your run"));
         settings.add(label("Patch types")); settings.add(combo(runType));
-        settings.add(label("Herb crop")); settings.add(combo(herb));
-        settings.add(wrapped("Auto uses your highest-level eligible seeds first, mixing types if needed. Open your bank and seed vault to scan stock.",MUTED));
-        settings.add(label("Allotment crop")); settings.add(combo(allotment));
-        settings.add(label("Compost")); settings.add(combo(compost));
+        cropSettings.add(label("Herb crop")); cropSettings.add(combo(herb));
+        cropSettings.add(wrapped("Auto uses your highest-level eligible seeds first, mixing types if needed. Open your bank and seed vault to scan stock.",MUTED));
+        cropSettings.add(label("Allotment crop")); cropSettings.add(combo(allotment));
+        cropSettings.add(label("Compost")); cropSettings.add(combo(compost));
+        cropSettings.add(toolsStored);cropSettings.add(compostStored);cropSettings.add(water);
+        settings.add(cropSettings);settings.add(travelOnlyNote);
         settings.add(label("Start location"));
         start.addItem("Any bank / anywhere"); for(Site s:Site.values()) start.addItem(s);
-        settings.add(combo(start)); settings.add(toolsStored); settings.add(compostStored); settings.add(water);
+        settings.add(combo(start));
+        settings.add(Box.createVerticalStrut(6));settings.add(shortestPathNote);
         routeView.add(settings); routeView.add(Box.createVerticalStrut(8));
 
         JPanel controls=new JPanel(new GridLayout(1,2,4,0)); controls.setOpaque(false); controls.setAlignmentX(Component.LEFT_ALIGNMENT); controls.setMaximumSize(new Dimension(Integer.MAX_VALUE,30));
         refreshButton.addActionListener(e->{refresh.run(); if(!frozen) rebuild();});
         startRun.addActionListener(e->{
-            if(frozen) {frozen=false;completed.clear();packingSnapshot=null;refresh.run();rebuild();}
-            else if(plan!=null&&!plan.steps.isEmpty()) {frozen=true;completed.clear();packingSnapshot=snapshot;renderPlan();}
+            if(frozen) {frozen=false;guide=null;guideView=null;packingSnapshot=null;refresh.run();rebuild();}
+            else if(plan!=null&&!plan.steps.isEmpty()) {frozen=true;guide=new GuideProgress(plan,options);packingSnapshot=snapshot;renderPlan();}
             updateEnabled();
         });
         controls.add(startRun); controls.add(refreshButton); routeView.add(controls);
         routeView.add(Box.createVerticalStrut(6)); routeView.add(summary);
-        routeView.add(progress); routeView.add(Box.createVerticalStrut(6)); routeView.add(list);
+        routeView.add(progress); routeView.add(Box.createVerticalStrut(6));
+        guideCard.add(heading("Current step"));guideCard.add(currentTask);guideCard.add(onScreenGuide);guideCard.add(globalTrail);
+        JPanel taskButtons=new JPanel(new GridLayout(1,2,4,0));taskButtons.setOpaque(false);taskButtons.setAlignmentX(Component.LEFT_ALIGNMENT);
+        taskButtons.setMaximumSize(new Dimension(Integer.MAX_VALUE,30));taskButtons.add(backTask);taskButtons.add(nextTask);
+        guideCard.add(taskButtons);routeView.add(guideCard);routeView.add(Box.createVerticalStrut(6));routeView.add(list);
+        nextTask.addActionListener(e->advanceGuide(false));
+        backTask.addActionListener(e->advanceGuide(true));
+        globalTrail.addActionListener(e->{if(!applying){write("globalTrail",Boolean.toString(globalTrail.isSelected()));updateGuide();}});
+        onScreenGuide.addActionListener(e->{if(!applying){write("onScreenGuide",Boolean.toString(onScreenGuide.isSelected()));updateGuide();}});
 
         runType.addActionListener(e->optionChanged());
         herb.addActionListener(e->optionChanged());
@@ -152,13 +177,13 @@ final class FarmingRunGuidePanel extends PluginPanel
         // All UI state is touched only on Swing's EDT.
         if(!incoming.loggedIn)
         {
-            frozen=false; completed.clear(); packingSnapshot=null;
+            frozen=false; guide=null;guideView=null; packingSnapshot=null;
             if(snapshot.loggedIn){profileKey=null;loadProfile();} lastCropLevel=-1;
         }
         boolean profileChanged=incoming.loggedIn && !Objects.equals(profileKey,key);
         if(profileChanged)
         {
-            profileKey=key; frozen=false; completed.clear(); packingSnapshot=null;
+            profileKey=key; frozen=false; guide=null;guideView=null; packingSnapshot=null;
             loadProfile(); lastCropLevel=-1;
         }
         boolean changed=profileChanged||!snapshot.equals(incoming);
@@ -170,6 +195,8 @@ final class FarmingRunGuidePanel extends PluginPanel
 
     private void loadProfile()
     {
+        onScreenGuide.setSelected(read("onScreenGuide")==null||Boolean.parseBoolean(read("onScreenGuide")));
+        globalTrail.setSelected(read("globalTrail")==null||Boolean.parseBoolean(read("globalTrail")));
         options.runType=parse(RunType.class,read("runType"),RunType.BOTH);
         options.herb=parse(Crop.class,read("herb"),Crop.RANARR);
         options.autoHerb=read("autoHerb")==null||Boolean.parseBoolean(read("autoHerb"));
@@ -262,14 +289,15 @@ final class FarmingRunGuidePanel extends PluginPanel
     {
         if(!snapshot.loggedIn) setWrapped(subtitle,"Log in to read your character's unlocks.");
         else setWrapped(subtitle,"Farming "+snapshot.farming+" · Magic "+snapshot.magic+" · "+snapshot.book.name().toLowerCase(java.util.Locale.ROOT)
-            +"\n"+(snapshot.bankSeen?"Bank scanned":"Bank not scanned")+" · "+
-            (snapshot.vaultSeen?"Seed vault scanned":"Seed vault not scanned"));
+            +"\n"+(snapshot.bankSeen?"Bank scanned":"Bank not scanned")+(options.runType.travelOnly?"":" · "+
+            (snapshot.vaultSeen?"Seed vault scanned":"Seed vault not scanned")));
     }
 
     private void renderPlan()
     {
-        bankPacking=plan!=null&&plan.ready&&snapshot.loggedIn?Map.copyOf(plan.packing):Map.of();
-        updateStatus(); updateTravelStatus(); list.removeAll();
+        bankPacking=plan!=null&&plan.ready&&snapshot.loggedIn?
+            Map.copyOf(frozen&&guide!=null?RunPlanner.pack(guide.remaining(),options):plan.packing):Map.of();
+        updateStatus(); updateTravelStatus(); list.removeAll(); updateGuide();
         if(plan==null||!plan.ready)
         {
             setWrapped(summary,snapshot.loggedIn?"Farming patches require a members world.":"Waiting for character data.");
@@ -281,8 +309,9 @@ final class FarmingRunGuidePanel extends PluginPanel
         setProgress();
         Snapshot planningStock=frozen?packingSnapshot:snapshot;
         int herbUnlocked=plan.candidates.stream().mapToInt(c->c.herbs).sum();
-        int herbStock=options.autoHerb?SeedStock.bestHerbs(planningStock,herbUnlocked).size():herbUnlocked;
-        if(options.autoHerb&&options.runType.herbs)
+        boolean autoSelect=options.autoHerb&&!options.runType.travelOnly;
+        int herbStock=autoSelect?SeedStock.bestHerbs(planningStock,herbUnlocked).size():herbUnlocked;
+        if(autoSelect&&options.runType.herbs)
         {
             JPanel chosen=card();chosen.add(heading("Auto herb selection"));
             Map<Crop,Integer> allocated=new EnumMap<>(Crop.class);
@@ -303,21 +332,25 @@ final class FarmingRunGuidePanel extends PluginPanel
             list.add(chosen);list.add(Box.createVerticalStrut(8));
         }
         if(plan.steps.isEmpty())
-            list.add(wrapped(options.autoHerb&&options.runType==RunType.HERBS&&herbStock==0&&herbUnlocked>0?
+            list.add(wrapped(autoSelect&&options.runType==RunType.HERBS&&herbStock==0&&herbUnlocked>0?
                 "No eligible herb seeds detected. Open your bank / seed vault or choose a specific herb manually.":
                 unlocked>0?"No supported transport detected. Open your bank, enable your available methods in Teleports, or choose a starting patch.":"No patches available for your current selections.",GOLD));
         else
         {
             if(!frozen)list.add(wrapped("Travel estimate only. Harvesting and planting time varies. Start run to lock the plan.",MUTED));
-            JPanel packing=card(); packing.add(heading(frozen?"Original packing list":"Packing list"));
-            packing.add(wrapped("Click the Farming icon in your bank or seed vault to show and highlight outstanding supplies stored there.",MUTED));
+            JPanel packing=card(); packing.add(heading(options.runType.travelOnly?"Travel supplies":frozen?"Original packing list":"Packing list"));
+            packing.add(wrapped(options.runType.travelOnly?"Click the Farming icon in your bank to highlight outstanding teleport items and runes. Bring your own farming supplies.":"Click the Farming icon in your bank or seed vault to show and highlight outstanding supplies stored there.",MUTED));
+            if(frozen)packing.add(wrapped("The bank and vault views count only unfinished stops.",MUTED));
+            if(plan.packing.isEmpty())packing.add(wrapped("No travel items required for this route.",GREEN));
             Snapshot stock=frozen?packingSnapshot:snapshot;
             if(stock.pouch.kind!=RunePouchContents.Kind.NONE)
                 packing.add(wrapped(stock.pouch.kind.label+" ("+stock.pouch.kind.slots+" slots) detected",GREEN));
+            RuneCover cover=RuneCover.of(plan.packing,stock);
             for(Map.Entry<Need,Integer> entry:plan.packing.entrySet())
             {
-                Need need=entry.getKey();int required=entry.getValue(),bag=stock.packedCount(need),bank=need.count(stock.bank);
-                int pouchAmount=stock.pouchCount(need), bankPouchAmount=stock.bankPouchCount(need);
+                Need need=entry.getKey();int combos=cover.combinationRunes(need);
+                int required=entry.getValue(),bag=stock.packedCount(need)+combos,bank=need.count(stock.bank);
+                int pouchAmount=stock.pouchCount(need), bankPouchAmount=stock.bankPouchCount(need)+cover.bankPouchCombinationRunes(need);
                 int fromBankPouch=Math.min(Math.max(0,required-bag),bankPouchAmount);
                 String count=need.unit==Unit.CHARGES?required+" charges":need==BUCKET?required+" doses":
                     need.unit==Unit.VERIFY?"confirm usable": "×"+required;
@@ -328,6 +361,8 @@ final class FarmingRunGuidePanel extends PluginPanel
                     availability=bag>0?"Present — verify uses":bank>0?"Banked — verify uses":"Confirm and pack";
                     color=GOLD;
                 }
+                else if(cover.staffCovers(need)) { availability="Covered — wield "+cover.staff;color=GREEN; }
+                else if(bag>=required&&combos>0) { availability="Packed · combination runes included";color=GREEN; }
                 else if(bag>=required) { availability=pouchAmount>0?"Packed · pouch included":"Packed";color=GREEN; }
                 else if(SeedStock.isCropSeed(need))
                 {
@@ -352,24 +387,24 @@ final class FarmingRunGuidePanel extends PluginPanel
                 if(pouchAmount>0)packing.add(wrapped("Pouch: "+pouchAmount+" · loose: "+need.count(stock.bag),MUTED));
                 packing.add(Box.createVerticalStrut(3));
             }
-            if(options.compostStored && options.compost!=Compost.NONE && options.compost!=Compost.BOTTOMLESS)
+            if(!options.runType.travelOnly&&options.compostStored && options.compost!=Compost.NONE && options.compost!=Compost.BOTTOMLESS)
                 packing.add(wrapped("Leprechaun stock: confirm "+(plan.herbs+plan.allotments)+" doses of "+options.compost.label.toLowerCase(java.util.Locale.ROOT)+". Withdraw as you go.",GOLD));
-            if(plan.herbs+plan.allotments>=15&&options.compost!=Compost.BOTTOMLESS&&!options.compostStored&&options.compost!=Compost.NONE)
+            if(!options.runType.travelOnly&&plan.herbs+plan.allotments>=15&&options.compost!=Compost.BOTTOMLESS&&!options.compostStored&&options.compost!=Compost.NONE)
                 packing.add(wrapped("These are full-run totals, not a 28-slot packing guarantee. Consider a bottomless bucket or stocked leprechaun.",GOLD));
-            packing.add(wrapped("Rune pouch contents are counted. Elemental staff discounts and combination-rune substitution are not modeled. Note harvests at tool leprechauns. Food/stamina optional.",MUTED));
+            packing.add(wrapped("Rune pouch contents are counted. One carried elemental staff and combination runes are counted too."+(options.runType.travelOnly?"":" Note harvests at tool leprechauns. Food/stamina optional."),MUTED));
             if(!frozen){list.add(packing);list.add(Box.createVerticalStrut(8));}
             list.add(heading("Route"));
             int i=1;
             for(RunPlanner.Step step:plan.steps)
             {
                 JPanel card=card();
-                JCheckBox done=check(i+". "+step.patch.site.label);done.setSelected(completed.contains(step.patch.site));done.setEnabled(frozen);
-                done.addActionListener(e->{if(done.isSelected())completed.add(step.patch.site);else completed.remove(step.patch.site);setProgress();});
+                JCheckBox done=check(i+". "+step.patch.site.label);done.setSelected(guide!=null&&guide.isStopDone(step.patch.site));done.setEnabled(frozen);
+                done.addActionListener(e->{if(guide!=null){guide.setStopDone(step.patch.site,done.isSelected());renderPlan();}});
                 card.add(done);
                 card.add(wrapped(step.patch.herbs+" herb · "+step.patch.allotments+" allotment",MUTED));
                 card.add(wrapped(step.leg.title+" (~"+step.leg.seconds+"s)",GREEN));
                 card.add(wrapped(step.leg.directions,Color.WHITE));
-                String tasks=(step.patch.herbs>0?"Herb: harvest/clear, plant "+step.herbCrop.label+", compost.":"")
+                String tasks=(step.patch.herbs>0?(options.runType.travelOnly?"Herb patch — use your own supplies.":"Herb: harvest/clear, plant "+step.herbCrop.label+", compost."):"")
                     +(step.patch.allotments>0?(step.patch.herbs>0?"\n":"")+"Allotments: plant "+options.allotment.label+" (3 seeds per patch), compost.":"");
                 card.add(wrapped(tasks.isEmpty()?"Travel connection only — no crop allocated at this stop.":tasks,MUTED));
                 list.add(card);list.add(Box.createVerticalStrut(4));i++;
@@ -387,7 +422,7 @@ final class FarmingRunGuidePanel extends PluginPanel
             if(c.allotmentLock!=null)text.append("Allotment: ").append(c.allotmentLock).append(". ");
             RunPlanner.Step routed=included.get(c.site);
             if(c.count()>0&&routed==null)
-                text.append(options.autoHerb&&c.herbs>0&&herbStock<herbUnlocked?
+                text.append(autoSelect&&c.herbs>0&&herbStock<herbUnlocked?
                     "Not routed: available herb seed stock and travel options limit coverage.":"Unlocked; no feasible enabled travel route.");
             else if(routed!=null&&c.herbs>routed.patch.herbs)
                 text.append("Herb: no additional seed allocated.");
@@ -413,13 +448,35 @@ final class FarmingRunGuidePanel extends PluginPanel
         }
     }
     private void setProgress()
-    {setWrapped(progress,frozen?"Run locked · "+completed.size()+"/"+plan.steps.size()+" stops done": "Fastest modeled route · "+(plan.herbs+plan.allotments)+" of "+plan.candidates.stream().mapToInt(c->c.count()).sum()+" unlocked patches");}
+    {
+        GuideProgress.View view=guide==null?null:guide.view();
+        setWrapped(progress,frozen&&view!=null?"Run locked · "+view.doneStops+"/"+view.stopCount+" stops done": "Fastest modeled route · "+(plan.herbs+plan.allotments)+" of "+plan.candidates.stream().mapToInt(c->c.count()).sum()+" unlocked patches");
+    }
+    void advanceGuide(boolean back)
+    {
+        if(!frozen||guide==null)return;
+        if(back)guide.back();else guide.next();
+        renderPlan();
+    }
+    private void updateGuide()
+    {
+        GuideProgress.View view=frozen&&guide!=null&&snapshot.loggedIn?guide.view():null;
+        guideView=onScreenGuide.isSelected()&&view!=null?view.withGlobal(globalTrail.isSelected()):null;
+        guideCard.setVisible(view!=null);
+        nextTask.setEnabled(view!=null&&!view.complete());backTask.setEnabled(view!=null&&guide.canBack());
+        if(view==null)return;
+        if(view.complete()){setWrapped(currentTask,"Run complete — all "+view.stopCount+" stops done.");return;}
+        GuideProgress.Task task=view.task;
+        setWrapped(currentTask,"Stop "+(task.stop+1)+"/"+view.stopCount+" · "+task.site.label+"\n"+task.name()+"\n"+task.instructions()+"\nTravel: "+task.travel);
+    }
     private void updateEnabled()
     {
         boolean active=snapshot.loggedIn&&!frozen&&snapshot.members;
-        runType.setEnabled(active); herb.setEnabled(active&&options.runType.herbs&&snapshot.farming>=9);
+        boolean cropPlanning=!options.runType.travelOnly;
+        cropSettings.setVisible(cropPlanning);travelOnlyNote.setVisible(!cropPlanning);
+        runType.setEnabled(active); herb.setEnabled(active&&cropPlanning&&options.runType.herbs&&snapshot.farming>=9);
         allotment.setEnabled(active&&options.runType.allotments&&allotment.getItemCount()>0);
-        compost.setEnabled(active);start.setEnabled(active);toolsStored.setEnabled(active);water.setEnabled(active);compostStored.setEnabled(active&&options.compost!=Compost.BOTTOMLESS&&options.compost!=Compost.NONE);
+        compost.setEnabled(active&&cropPlanning);start.setEnabled(active);toolsStored.setEnabled(active&&cropPlanning);water.setEnabled(active&&cropPlanning);compostStored.setEnabled(active&&cropPlanning&&options.compost!=Compost.BOTTOMLESS&&options.compost!=Compost.NONE);
         weiss.setEnabled(active);visited.setEnabled(active);fairyUnlocked.setEnabled(active);
         for(JComboBox<Access> box:travelAccess.values())box.setEnabled(active);
         startRun.setEnabled(frozen||plan!=null&&!plan.steps.isEmpty());startRun.setText(frozen?"End / replan":"Start run");

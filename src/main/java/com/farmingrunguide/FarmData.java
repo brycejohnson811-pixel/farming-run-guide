@@ -22,11 +22,14 @@ final class FarmData
     {
         BOTH("Herbs + allotments", true, true),
         HERBS("Herbs only", true, false),
-        ALLOTMENTS("Allotments only", false, true);
+        ALLOTMENTS("Allotments only", false, true),
+        HERB_TRAVEL("Herbs - travel only", true, false, true);
         final String label;
-        final boolean herbs, allotments;
+        final boolean herbs, allotments, travelOnly;
         RunType(String label, boolean herbs, boolean allotments)
-        { this.label = label; this.herbs = herbs; this.allotments = allotments; }
+        { this(label,herbs,allotments,false); }
+        RunType(String label, boolean herbs, boolean allotments, boolean travelOnly)
+        { this.label = label; this.herbs = herbs; this.allotments = allotments; this.travelOnly=travelOnly; }
         @Override public String toString() { return label; }
     }
 

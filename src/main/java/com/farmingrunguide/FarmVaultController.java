@@ -61,7 +61,7 @@ final class FarmVaultController
             closeView();
             return;
         }
-        planReady=!plan.isEmpty()&&live.vaultSeen;
+        planReady=plan.keySet().stream().anyMatch(SeedStock::isCropSeed)&&live.vaultSeen;
         Map<String,Integer> needed=VaultNeeds.of(plan,live);
         Map<Integer,String> next=new HashMap<>(), names=new HashMap<>();
         ItemContainer container=client.getItemContainer(InventoryID.SEED_VAULT);
@@ -243,7 +243,7 @@ final class FarmVaultController
         if(button==null)return;
         button.setOpacity(enabled?0:planReady?65:150);
         button.setAction(0,enabled?(labels.isEmpty()?"No needed seeds here - show entire vault":"Show entire vault"):
-            planReady?"Show farming seeds":"No farming run planned");
+            planReady?"Show farming seeds":"No farming seeds planned");
     }
 
     void stop()
