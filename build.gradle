@@ -17,7 +17,7 @@ def runeLiteVersion = providers.gradleProperty('runeliteVersion').getOrElse('lat
 def pluginMainClass = 'com.farmingrunguide.FarmingRunGuideLauncher'
 
 group = 'com.farmingrunguide'
-version = '1.7.0'
+version = '1.7.1'
 
 dependencies {
     compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion

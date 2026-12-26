@@ -1,6 +1,6 @@
 # Farming Run Guide for RuneLite
 
-Version 1.7.0 — a read-only farming-run planner for Old School RuneScape.
+Version 1.7.1 — a read-only farming-run planner for Old School RuneScape.
 
 ## Recommended: use it with Shortest Path
 
