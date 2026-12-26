@@ -14,17 +14,16 @@ import net.runelite.api.Perspective;
 import net.runelite.api.NPC;
 import net.runelite.api.gameval.NpcID;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.Point;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
-/** A muted blue breadcrumb trail and amber outline of the selected crop. */
+/** A translucent blue tile trail and amber outline of the selected crop. */
 final class FarmGuideSceneOverlay extends Overlay
 {
-    private static final Color PATH=new Color(0x75DADB), TARGET=new Color(0xFFCC77);
+    private static final Color TRAIL=new Color(117,218,219,128), TARGET=new Color(0xFFCC77);
     private final Client client;
     private final FarmingRunGuidePlugin plugin;
     private final GuideScene scene;
@@ -45,24 +44,13 @@ final class FarmGuideSceneOverlay extends Overlay
         try
         {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-            // Unnumbered dots mark the route; slightly larger waypoints help track its direction.
+            // Same filled-tile look that Shortest Path is asked to use, so the hand-over near a farm is seamless.
             g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,11));
-            for(int i=0;i<local.route.size();i++)
+            g.setColor(TRAIL);
+            for(java.awt.Point tile:local.route)
             {
-                java.awt.Point tile=local.route.get(i);
-                LocalPoint lp=LocalPoint.fromScene(tile.x,tile.y,world);
-                Point p=Perspective.localToCanvas(client,lp,world.getPlane());
-                if(p==null)continue;
-                int x=p.getX(),y=p.getY();
-                if(i%3==0||i==local.route.size()-1)
-                {
-                    g.setColor(new Color(17,35,40,205));g.fillOval(x-5,y-5,10,10);
-                    g.setColor(PATH);g.setStroke(new BasicStroke(1.5f));g.drawOval(x-5,y-5,10,10);
-                }
-                else
-                {
-                    g.setColor(new Color(117,218,219,185));g.fillOval(x-3,y-3,6,6);
-                }
+                Polygon poly=Perspective.getCanvasTilePoly(client,LocalPoint.fromScene(tile.x,tile.y,world));
+                if(poly!=null)g.fill(poly);
             }
             if(local.travel.mode==GuideTravel.Mode.QUETZAL)
             {
@@ -84,9 +72,9 @@ final class FarmGuideSceneOverlay extends Overlay
             // Union the projected footprint to avoid outlining every internal tile.
             Area footprint=new Area();
             GuidePatchLocator.Patch patch=local.patch;
-            for(int x=patch.minX;x<=patch.maxX;x++)for(int y=patch.minY;y<=patch.maxY;y++)
+            for(java.awt.Point tile:patch.tiles)
             {
-                Polygon poly=Perspective.getCanvasTilePoly(client,LocalPoint.fromScene(x,y,world));
+                Polygon poly=Perspective.getCanvasTilePoly(client,LocalPoint.fromScene(tile.x,tile.y,world));
                 if(poly!=null)footprint.add(new Area(poly));
             }
             if(!footprint.isEmpty())

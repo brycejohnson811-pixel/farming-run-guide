@@ -108,21 +108,58 @@ final class GuidePatchLocator
     static final class Patch
     {
         final int minX,minY,maxX,maxY,bit;
-        Patch(int minX,int minY,int maxX,int maxY,int bit)
-        {this.minX=minX;this.minY=minY;this.maxX=maxX;this.maxY=maxY;this.bit=bit;}
-        boolean adjacent(int x,int y)
+        /** Occupied scene tiles. Allotments are L-shaped, so the bounds alone are not the footprint. */
+        final Set<java.awt.Point> tiles;
+        Patch(int minX,int minY,int maxX,int maxY,int bit){this(rectangle(minX,minY,maxX,maxY),bit);}
+        private Patch(Set<java.awt.Point> tiles,int bit)
         {
-            return ((x==minX-1||x==maxX+1)&&y>=minY&&y<=maxY)
-                ||((y==minY-1||y==maxY+1)&&x>=minX&&x<=maxX);
+            this.tiles=tiles;this.bit=bit;
+            minX=tiles.stream().mapToInt(p->p.x).min().getAsInt();maxX=tiles.stream().mapToInt(p->p.x).max().getAsInt();
+            minY=tiles.stream().mapToInt(p->p.y).min().getAsInt();maxY=tiles.stream().mapToInt(p->p.y).max().getAsInt();
         }
-        boolean contains(int x,int y){return x>=minX&&x<=maxX&&y>=minY&&y<=maxY;}
+        private static Set<java.awt.Point> rectangle(int minX,int minY,int maxX,int maxY)
+        {
+            Set<java.awt.Point> result=new HashSet<>();
+            for(int x=minX;x<=maxX;x++)for(int y=minY;y<=maxY;y++)result.add(new java.awt.Point(x,y));
+            return result;
+        }
+        boolean adjacent(int x,int y)
+        {return !contains(x,y)&&(contains(x-1,y)||contains(x+1,y)||contains(x,y-1)||contains(x,y+1));}
+        boolean contains(int x,int y){return tiles.contains(new java.awt.Point(x,y));}
+        /** The occupied tile nearest the middle of the bounds; the middle itself can lie outside an L shape. */
+        java.awt.Point middle()
+        {
+            return tiles.stream().min(Comparator.<java.awt.Point>comparingInt(p->Math.abs(2*p.x-minX-maxX)+Math.abs(2*p.y-minY-maxY))
+                .thenComparingInt(p->p.x).thenComparingInt(p->p.y)).get();
+        }
+        private boolean touches(Patch other)
+        {return tiles.stream().anyMatch(p->other.contains(p.x,p.y)||other.adjacent(p.x,p.y));}
+        private Patch with(Patch other)
+        {Set<java.awt.Point> all=new HashSet<>(tiles);all.addAll(other.tiles);return new Patch(all,bit);}
         String key(){return minX+":"+minY+":"+maxX+":"+maxY;}
     }
 
     private GuidePatchLocator(){}
 
-    static Patch choose(List<Patch> candidates,GuideProgress.Task task)
+    /** The game builds each allotment from many one-tile objects that share a farming slot. */
+    static List<Patch> join(List<Patch> pieces)
     {
+        List<Patch> joined=new ArrayList<>();
+        for(Patch piece:pieces)
+        {
+            Patch whole=piece;
+            if(farmingSlot(piece.bit))for(int i=joined.size()-1;i>=0;i--)
+                if(joined.get(i).bit==whole.bit&&whole.touches(joined.get(i)))whole=joined.remove(i).with(whole);
+            joined.add(whole);
+        }
+        return joined;
+    }
+
+    private static boolean farmingSlot(int bit){return bit>=VarbitID.FARMING_TRANSMIT_A&&bit<=VarbitID.FARMING_TRANSMIT_E;}
+
+    static Patch choose(List<Patch> pieces,GuideProgress.Task task)
+    {
+        List<Patch> candidates=join(pieces);
         // Prefer the live object whose farming transform slot identifies this exact patch.
         int bit=expectedBit(task);
         List<Patch> exact=new ArrayList<>();
@@ -192,8 +229,9 @@ final class GuidePatchLocator
         ObjectComposition def=client.getObjectDefinition(id);
         if(def==null)return;
         int bit=def.getVarbitId();
-        boolean match=known||matchesName(task.kind,def.getName());
-        if(!match&&bit>=VarbitID.FARMING_TRANSMIT_A&&bit<=VarbitID.FARMING_TRANSMIT_E&&def.getImpostorIds()!=null)
+        // The slot identifies the patch within its farm region, whatever crop name is currently shown.
+        boolean match=known||bit==expectedBit(task)||matchesName(task.kind,def.getName());
+        if(!match&&farmingSlot(bit)&&def.getImpostorIds()!=null)
         {
             ObjectComposition actual=def.getImpostor();
             match=actual!=null&&matchesName(task.kind,actual.getName());

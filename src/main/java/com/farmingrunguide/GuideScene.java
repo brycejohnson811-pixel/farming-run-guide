@@ -97,7 +97,10 @@ final class GuideScene
                 {
                     WorldPoint destination=stage.target;
                     if(target!=null&&!world.isInstance())
-                        destination=WorldPoint.fromScene(world,(target.minX+target.maxX)/2,(target.minY+target.maxY)/2,plane);
+                    {
+                        Point middle=target.middle();
+                        destination=WorldPoint.fromScene(world,middle.x,middle.y,plane);
+                    }
                     if(view.useGlobal)routed=global.route(destination,false);
                     if(!routed&&destination!=null&&destination.getPlane()==plane&&!world.isInstance())
                     {
@@ -124,8 +127,13 @@ final class GuideScene
     static boolean canApproach(GuidePatchLocator.Patch patch,int[][] flags,int x,int y)
     {
         if(!patch.adjacent(x,y)||!inFlags(flags,x,y))return false;
-        int tx=Math.max(patch.minX,Math.min(x,patch.maxX)),ty=Math.max(patch.minY,Math.min(y,patch.maxY));
-        if(!inFlags(flags,tx,ty))return false;
+        return reaches(patch,flags,x,y,x+1,y)||reaches(patch,flags,x,y,x-1,y)
+            ||reaches(patch,flags,x,y,x,y+1)||reaches(patch,flags,x,y,x,y-1);
+    }
+
+    private static boolean reaches(GuidePatchLocator.Patch patch,int[][] flags,int x,int y,int tx,int ty)
+    {
+        if(!patch.contains(tx,ty)||!inFlags(flags,tx,ty))return false;
         int from,to;
         if(tx>x){from=CollisionDataFlag.BLOCK_MOVEMENT_EAST;to=CollisionDataFlag.BLOCK_MOVEMENT_WEST;}
         else if(tx<x){from=CollisionDataFlag.BLOCK_MOVEMENT_WEST;to=CollisionDataFlag.BLOCK_MOVEMENT_EAST;}
