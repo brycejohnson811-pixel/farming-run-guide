@@ -11,7 +11,8 @@ import static com.farmingrunguide.FarmData.*;
 final class GuideTravelCatalog
 {
     static WorldPoint point(int x,int y){return new WorldPoint(x,y,0);}
-    static final WorldPoint FORTIS_QUETZAL=point(1697,3140), HUNTER_QUETZAL=point(1585,3053);
+    static final WorldPoint FORTIS_QUETZAL=point(1697,3140), HUNTER_QUETZAL=point(1585,3053),
+        MONASTERY=point(2607,3221), MONASTERY_RING=point(2658,3230);
     static WorldPoint farm(GuideProgress.Task task)
     {
         switch(task.site)
@@ -59,8 +60,23 @@ final class GuideTravelCatalog
     }
     static boolean fortis(TravelCatalog.Leg leg){return leg.title.startsWith("Civitas illa Fortis");}
     static boolean house(TravelCatalog.Leg leg){return leg.family!=null&&leg.family.name().startsWith("POH_");}
+    static String ringCode(TravelCatalog.Leg leg){return leg.title.substring(leg.title.lastIndexOf(' ')+1);}
+    static WorldPoint ring(String code)
+    {
+        switch(code)
+        {
+            case "ALQ":return point(3597,3495);
+            case "BLR":return point(2740,3351);
+            case "AKR":return point(1826,3540);
+            case "CIR":return point(1302,3762);
+            case "AJP":return point(1651,3010);
+            case "DKS":return point(2744,3719);
+            default:throw new IllegalArgumentException("Unknown fairy ring "+code);
+        }
+    }
     static Need teleportItem(TravelCatalog.Leg leg)
     {
+        if(leg.family==Family.CLOAK_FAIRY)return ARDY_CLOAK;
         if(house(leg))return HOUSE_TAB;
         if(leg.family==null||leg.family==Family.SPELLS||leg.family==Family.TITHE||leg.family==Family.TROUBLE)return null;
         return leg.supplies.size()==1?leg.supplies.keySet().iterator().next():null;
@@ -85,6 +101,7 @@ final class GuideTravelCatalog
                     case GUILD:return List.of(point(1248,3719),point(1248,3725));
                     default:return List.of();
                 }
+            case CLOAK_FAIRY:return List.of(MONASTERY);
             case ECTOPHIAL:return List.of(point(3660,3522));
             case XERIC:return List.of(point(1752,3566));
             case MEMOIRS:return List.of(point(1714,3611));

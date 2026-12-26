@@ -61,7 +61,10 @@ final class FarmGuideSceneOverlay extends Overlay
                     java.awt.Shape hull=npc.getConvexHull();
                     if(hull!=null){g.setColor(TARGET);g.setStroke(new BasicStroke(2.5f));g.draw(hull);}
                 }
-                LocalPoint lp=LocalPoint.fromWorld(world,GuideTravelCatalog.FORTIS_QUETZAL);
+            }
+            if(local.travel.transport())
+            {
+                LocalPoint lp=LocalPoint.fromWorld(world,local.travel.target);
                 if(lp!=null)
                 {
                     Polygon poly=Perspective.getCanvasTilePoly(client,lp);

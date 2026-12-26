@@ -71,10 +71,14 @@ final class FarmGuideStatusOverlay extends OverlayPanel
             else line("Use Grouping / planned transport",Color.WHITE);
             line("Travel stage advances on arrival",ACCENT);
         }
-        else if(local.travel.mode==GuideTravel.Mode.QUETZAL||local.travel.mode==GuideTravel.Mode.HOUSE)
+        else if(local.travel.transport()||local.travel.mode==GuideTravel.Mode.HOUSE)
         {
             line(local.travel.instruction,GOLD);
+            if(local.travel.mode==GuideTravel.Mode.FAIRY&&task.leg.supplies.containsKey(FarmData.FAIRY_STAFF))
+                line("Equip your dramen or lunar staff",Color.WHITE);
             if(local.globalRoute)line("Follow the map / ground trail",ACCENT);
+            else if(local.arrived&&local.travel.mode==GuideTravel.Mode.FAIRY)
+                line("Choose code "+GuideTravelCatalog.ringCode(task.leg),ACCENT);
             else if(local.arrived)line("Choose Hunter Guild on Renu's menu",ACCENT);
             else if(!local.route.isEmpty())line("Follow local trail",ACCENT);
             else line("Use travel instructions in sidebar",Color.WHITE);

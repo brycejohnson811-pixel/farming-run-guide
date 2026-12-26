@@ -121,7 +121,7 @@ final class FarmData
         SKILLS("Skills necklace"), WEALTH("Ring of wealth"), XERIC("Xeric's talisman"),
         BASALT("Stony / icy basalt"), WHISTLE("Quetzal whistle"), HUNTER_CAPE("Hunter cape"),
         FARM_CAPE("Farming cape"), CRYSTAL("Teleport crystal"), MEMOIRS("Memoirs / book of the dead"),
-        MOS_SCROLL("Mos le'harmless scroll"), POH_FAIRY("POH fairy ring (unlocked)"),
+        MOS_SCROLL("Mos le'harmless scroll"), POH_FAIRY("POH fairy ring (unlocked)"), CLOAK_FAIRY("Ardougne cloak → fairy ring DJP"),
         POH_HOSIDIUS("POH in Hosidius"), POH_TROLL("POH Troll Stronghold portal"),
         POH_WEISS("POH Weiss portal"), POH_HARMONY("POH Harmony portal"),
         POH_PRIF("POH in Prifddinas"), POH_GUILD_TREE("POH spirit tree to Farming Guild"),
@@ -250,6 +250,8 @@ final class FarmData
     static final Need WEALTH=Need.regex("wealth","Ring of wealth",Unit.CHARGES,"ring of wealth(?: \\(i\\))?\\s?\\(i?[1-5]\\)");
     static final Need XERIC=Need.regex("xeric","Xeric's talisman (charged)",Unit.VERIFY,"xeric's talisman(?: \\(charged\\))?");
     static final Need ARDY=Need.regex("ardy","Ardougne cloak 2–4 (daily use)",Unit.VERIFY,"ardougne cloak [234]");
+    /** The monastery teleport is unlimited on every tier, unlike the farm teleport. */
+    static final Need ARDY_CLOAK=Need.regex("ardycloak","Ardougne cloak (any tier)",Unit.REUSABLE,"ardougne cloak [1-4]");
     static final Need EXPLORER=Need.regex("explorer","Explorer's ring 2–4",Unit.REUSABLE,"explorer's ring [234]");
     static final Need ECTOPHIAL=Need.exact("Ectophial",Unit.REUSABLE);
     static final Need CRYSTAL=Need.regex("crystal","Teleport crystal",Unit.CHARGES,"teleport crystal\\s?\\([1-5]\\)|eternal teleport crystal");

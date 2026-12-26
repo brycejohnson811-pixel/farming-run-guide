@@ -90,7 +90,7 @@ final class GuideScene
                     arrived=goal.reached(start.getSceneX(),start.getSceneY());
                     path=GuidePath.find(world.getSizeX(),world.getSizeY(),start.getSceneX(),start.getSceneY(),move,goal);
                 }
-                else if(stage.mode==GuideTravel.Mode.QUETZAL&&GuideTravel.near(position,stage.target,3))arrived=true;
+                else if(stage.transport()&&GuideTravel.near(position,stage.target,3))arrived=true;
                 else if(view.task.kind==GuideProgress.Kind.CONNECTION&&GuideTravel.near(position,stage.target,12))arrived=true;
 
                 if(!arrived&&path.isEmpty())
@@ -108,7 +108,7 @@ final class GuideScene
                         // Don't imply an across-world shortcut, particularly on a different underground map.
                         if(raw!=null&&Math.abs(raw.getY()-destination.getY())<512&&Math.abs(raw.getX()-destination.getX())<512)
                         {
-                            int radius=stage.mode==GuideTravel.Mode.QUETZAL?3:target==null?5:0;
+                            int radius=stage.transport()?3:target==null?5:0;
                             GuidePath.Goal goal=(x,y)->Math.max(Math.abs(x-tx),Math.abs(y-ty))<=radius;
                             path=GuidePath.toward(world.getSizeX(),world.getSizeY(),start.getSceneX(),start.getSceneY(),move,goal,
                                 p->Math.max(Math.abs(p.x-tx),Math.abs(p.y-ty)));

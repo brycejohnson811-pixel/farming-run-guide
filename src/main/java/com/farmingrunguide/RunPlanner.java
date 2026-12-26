@@ -227,6 +227,8 @@ final class RunPlanner
             for(Map.Entry<Need,Integer> need:sorted)
                 list.merge(need.getKey(),need.getValue(),need.getKey().unit==Unit.REUSABLE?Math::max:Integer::sum);
         }
+        // The same cloak covers both its farm and monastery teleports.
+        if(list.containsKey(ARDY))list.remove(ARDY_CLOAK);
         return list;
     }
 }

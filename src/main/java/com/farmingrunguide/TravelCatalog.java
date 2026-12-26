@@ -52,7 +52,7 @@ final class TravelCatalog
         // Port Phasmatys
         b.portable(Site.MORYTANIA,Family.ECTOPHIAL,ECTOPHIAL,25,"Ectophial","Use and refill your ectophial, then go west to the farm.",q(Quest.GHOSTS_AHOY));
         b.spellOrTab(Site.MORYTANIA,"Fenkenstrain's Castle",Book.ARCEUUS,48,45,"Leave the castle area and head east to the farm.",q(Quest.PRIEST_IN_PERIL),needs(EARTH,1,LAW,1,SOUL,1));
-        b.fairy(Site.MORYTANIA,"ALQ",62,"From the Haunted Woods ring, head north-east toward the farm.",ANY);
+        b.fairy(Site.MORYTANIA,"ALQ",44,"From the Haunted Woods ring, head north to the farm.",ANY);
         b.spellOrTab(Site.MORYTANIA,"Kharyrll",Book.ANCIENT,66,85,"From Canifis, travel east through Morytania to the farm.",q(Quest.DESERT_TREASURE_I),needs(BLOOD,1,LAW,2));
         // Hosidius
         b.portable(Site.HOSIDIUS,Family.XERIC,XERIC,16,"Xeric's Glade","Use the Glade destination and head to the nearby patches.",ANY);
@@ -94,7 +94,7 @@ final class TravelCatalog
         b.portable(Site.ORTUS,Family.WHISTLE,WHISTLE,33,"Quetzal whistle → Hunter Guild","From the Hunter Guild arrival, run north to Ortus Farm.",q(Quest.TWILIGHTS_PROMISE));
         b.portable(Site.ORTUS,Family.HUNTER_CAPE,HUNTER_CAPE,33,"Hunter cape → Hunter Guild","Go north from the guild to Ortus Farm.",ANY);
         b.fairy(Site.ORTUS,"AJP",52,"From the Avium Savannah ring, head north-west to Ortus Farm.",q(Quest.CHILDREN_OF_THE_SUN));
-        b.spellOrTab(Site.ORTUS,"Civitas illa Fortis",Book.STANDARD,54,72,"Take the city quetzal to Hunter Guild, then run north.",q(Quest.TWILIGHTS_PROMISE),needs(EARTH,1,FIRE,1,LAW,2));
+        b.spellOrTab(Site.ORTUS,"Civitas illa Fortis",Book.STANDARD,54,45,"Take the city quetzal to Hunter Guild, then run north.",q(Quest.TWILIGHTS_PROMISE),needs(EARTH,1,FIRE,1,LAW,2));
         return b.legs;
     }
 
@@ -143,6 +143,11 @@ final class TravelCatalog
             boolean unlocked=s.done(Quest.FAIRYTALE_II__CURE_A_QUEEN)||o.fairyUnlocked;
             Map<Need,Integer> supplies=s.lumbyElite?needs(HOUSE_TAB,1):needs(HOUSE_TAB,1,FAIRY_STAFF,1);
             manual(site,Family.POH_FAIRY,sec,"House fairy ring → "+code,directions,unlocked&&gate.test(s),supplies);
+            // The run from the monastery to ring DJP takes longer than reaching a ring inside the house.
+            Access cloak=o.access(Family.CLOAK_FAIRY);
+            if(unlocked&&gate.test(s)&&cloak!=Access.OFF&&(cloak==Access.CONFIRMED||s.count(ARDY_CLOAK)>0))
+                add(site,"Ardougne cloak → fairy ring "+code,"Use the cloak's monastery teleport, run east to fairy ring DJP and choose "+code+". "+directions,
+                    sec+8,Family.CLOAK_FAIRY,s.lumbyElite?needs(ARDY_CLOAK,1):needs(ARDY_CLOAK,1,FAIRY_STAFF,1));
         }
     }
 }
